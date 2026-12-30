@@ -1,0 +1,27 @@
+name: Publicar instalador
+on:
+  push:
+    branches: [publicar-instalador]
+permissions:
+  contents: write
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unir las partes del instalador
+        run: |
+          cat partes/parte-* > "Instalar-Seba-y-King-Windows.exe"
+          sha256sum -c SHA256.txt
+      - name: Crear o actualizar la versión v1.5.1
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if gh release view "v1.5.1" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "v1.5.1" "Instalar-Seba-y-King-Windows.exe" SHA256.txt --clobber --repo "$GITHUB_REPOSITORY"
+          else
+            gh release create "v1.5.1" "Instalar-Seba-y-King-Windows.exe" SHA256.txt --repo "$GITHUB_REPOSITORY" --target main \
+              --title "Seba y King 1.5.1" --notes-file NOTAS.md
+          fi
+      - name: Borrar esta rama temporal
+        run: git push origin --delete publicar-instalador
