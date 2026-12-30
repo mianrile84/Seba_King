@@ -1,0 +1,13 @@
+# ᓚᘏᗢ huella de MIGUEL CODE · Seba y King
+node_modules/
+# FFmpeg se descarga aparte (ver README)
+engines/
+dist/
+*.exe
+*.dll
+*.zip
+*.7z
+*.log
+.DS_Store
+Thumbs.db
+desktop.ini

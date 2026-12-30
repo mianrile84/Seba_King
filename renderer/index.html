@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob: http: https:; media-src 'self' blob: http://127.0.0.1:*; connect-src 'self' http://127.0.0.1:*; style-src 'self' 'unsafe-inline'; font-src 'self'; script-src 'self'">
+<title>Seba &amp; King</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="sumi kind-audio mode-tercio">
+<div id="hit"></div>
+
+<main id="panel">
+  <header id="top">
+    <div id="laneSel" class="seg" role="tablist" aria-label="Qué quieres ver"><button data-l="audio" role="tab"><svg viewBox="0 0 24 24"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg>Música</button><button data-l="video" role="tab"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9l5 3-5 3z"/></svg>Video</button></div>
+    <span id="label"></span>
+    <span id="live" hidden><i></i>Canal al aire</span>
+    <div class="tools">
+      <button id="bTheme" class="ic" title="Pasar a modo claro (Ctrl+Mayús+L)" aria-label="Cambiar tema"><svg viewBox="0 0 24 24"><g id="themeIcon"></g></svg></button>
+      <button id="bPin" class="ic" title="Siempre encima" aria-label="Siempre encima"><svg viewBox="0 0 24 24"><path d="M9 3h6l-1 6 4 3v2H6v-2l4-3zM12 14v7"/></svg></button>
+      <button id="bLayout" class="ic" title="Acomodo del reproductor" aria-label="Acomodo"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16"/></svg></button>
+      <button id="bMin" class="ic" title="Minimizar: quedan Seba y King en la pantalla" aria-label="Minimizar"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
+      <button id="bClose" class="ic" title="Cerrar" aria-label="Cerrar"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+  </header>
+
+  <section id="now">
+    <div id="stage">
+      <div id="scene" aria-hidden="true"><img id="sceneImg" alt="" draggable="false"><div id="dialGlow"></div><div id="notes"><i>♪</i><i>♫</i><i>♪</i></div></div>
+      <video id="v" preload="auto" playsinline></video>
+      <div id="tvGlass"></div>
+      <div id="subline" class="sub-m"></div>
+      <div id="busy" hidden><i></i><span>Preparando…</span></div>
+      <div id="vbadges"></div>
+      <div id="fsTop">
+        <img src="img/icono.png" alt="">
+        <div><b id="fsTitle"></b><small id="fsSub"></small></div>
+        <button id="bBack" class="ghost">Volver al panel</button>
+      </div>
+    </div>
+    <div id="hero">
+      <div id="cover"><img id="coverImg" alt=""><div id="coverPh"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/></svg></div></div>
+      <div id="titles">
+        <h1 id="title">Suelta aquí tu música o tus videos</h1>
+        <div id="artist">o usa «+ Cargar» · también carpetas completas</div>
+        <div id="chips"></div>
+      </div>
+    </div>
+  </section>
+
+  <div id="castBar" hidden><svg viewBox="0 0 24 24"><path d="M3 8V6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-6"/><path d="M3 12a8 8 0 0 1 8 8M3 16a4 4 0 0 1 4 4"/></svg><span id="castTxt">Transmitiendo</span><button id="castStop" class="link">Dejar de transmitir</button></div>
+  <section id="transport">
+    <div id="bar"><div id="buf"></div><div id="abZone"></div><div id="fill"></div><div id="marks"></div><div id="knob"></div><div id="tip"></div></div>
+    <div id="ctrl">
+      <span id="tCur" class="time">0:00</span>
+      <div class="mid">
+        <button id="bShuffle" class="ic sm" title="Aleatorio (S)" aria-label="Aleatorio"><svg viewBox="0 0 24 24"><path d="M4 7h3l10 10h3M4 17h3l3-3M14 10l3-3h3M18 5l2 2-2 2M18 15l2 2-2 2"/></svg></button>
+        <button id="bBackTen" class="ic sm vonly" title="Atrás 10 s (←)" aria-label="Atrás 10 segundos"><span>−10</span></button>
+        <button id="bPrev" class="ic" title="Anterior (P)" aria-label="Anterior"><svg viewBox="0 0 24 24" class="fill"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg></button>
+        <button id="bPlay" class="play" title="Reproducir / pausa (espacio)" aria-label="Reproducir"><svg viewBox="0 0 24 24" class="fill"><path id="pIcon" d="M8 5v14l11-7z"/></svg></button>
+        <button id="bNext" class="ic" title="Siguiente (N)" aria-label="Siguiente"><svg viewBox="0 0 24 24" class="fill"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg></button>
+        <button id="bFwdTen" class="ic sm vonly" title="Adelante 10 s (→)" aria-label="Adelante 10 segundos"><span>+10</span></button>
+        <button id="bRepeat" class="ic sm" title="Repetir (R)" aria-label="Repetir"><svg viewBox="0 0 24 24"><path d="M4 11V9a3 3 0 0 1 3-3h13l-3-3M20 13v2a3 3 0 0 1-3 3H4l3 3"/></svg><em id="rep1">1</em></button>
+      </div>
+      <span id="tLeft" class="time r">−0:00</span>
+    </div>
+    <div id="ctrl2">
+      <button id="bMute" class="ic sm" title="Silencio (M)" aria-label="Silencio"><svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path id="volWaves" d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></svg></button>
+      <input id="vol" type="range" min="0" max="1" step="0.01" aria-label="Volumen">
+      <button id="bEq" class="txt eqb" title="Ecualizador" aria-label="Ecualizador"><svg viewBox="0 0 24 24"><path d="M6 4v16M12 4v16M18 4v16"/><circle cx="6" cy="14" r="2" class="dotf"/><circle cx="12" cy="8" r="2" class="dotf"/><circle cx="18" cy="15" r="2" class="dotf"/></svg><span>EQ</span></button>
+      <span class="sp"></span>
+      <button id="bAB" class="txt abb" title="Bucle A-B: marca el inicio (A) y el final (B) del tramo que se repite">A-B</button>
+      <button id="bCast" class="ic sm castonly" title="Transmitir a un televisor" aria-label="Transmitir a un televisor"><svg viewBox="0 0 24 24"><path d="M3 8V6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-6"/><path d="M3 12a8 8 0 0 1 8 8M3 16a4 4 0 0 1 4 4"/><circle cx="3.5" cy="20" r=".8" fill="currentColor"/></svg></button>
+      <button id="bPip" class="ic sm vonly" title="Imagen en imagen: el video flota encima de otras apps (I)" aria-label="Imagen en imagen"><svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><rect x="12" y="11" width="8" height="7" rx="1" fill="currentColor" stroke="none"/></svg></button>
+      <button id="bSpeed" class="txt vonly" title="Velocidad">1×</button>
+      <button id="bFloat" class="ic sm vonly" title="Ventana flotante" aria-label="Ventana flotante"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><rect x="12" y="11" width="7" height="6" rx="1"/></svg></button>
+      <button id="bHalf" class="ic sm vonly" title="Panel a media pantalla" aria-label="Media pantalla"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16"/></svg></button>
+      <button id="bFull" class="ic sm vonly" title="Pantalla completa (F)" aria-label="Pantalla completa"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+      <button id="bTracks" class="txt fsonly">Audio y subtítulos</button>
+      <button id="bExitFull" class="ic sm fsonly" title="Salir de pantalla completa (Esc)" aria-label="Salir de pantalla completa"><svg viewBox="0 0 24 24"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg></button>
+    </div>
+  </section>
+
+  <div id="split" title="Arrastra para dar más alto al video o a la lista · doble clic: como estaba"><i></i></div>
+  <nav id="tabs">
+    <button data-v="letra" class="aonly">Letra</button>
+    <button data-v="pistas" class="vonly">Pistas</button>
+    <button data-v="lista">Lista</button>
+    <button data-v="albumes" class="aonly">Álbumes</button>
+    <button data-v="biblioteca">Biblioteca</button>
+    <button data-v="radio" class="aonly radioonly">Radio</button>
+    <span class="sp"></span>
+    <button id="bLoad" class="pill">+ Cargar</button>
+  </nav>
+
+  <section id="views">
+    <div class="view" id="view-letra"><div id="lyr" class="scroll"></div><div id="lyrTools"><button id="lyMinus" class="chip">−0,3 s</button><button id="lyPlus" class="chip">+0,3 s</button><span id="lySrc"></span></div></div>
+    <div class="view scroll" id="view-pistas"></div>
+    <div class="view" id="view-lista"><div class="vhead"><h2>Lista</h2><span id="qInfo"></span></div><div class="row-btns"><button class="pill acc" id="qFiles">+ Archivos</button><button class="pill" id="qFolder">+ Carpeta</button><button class="pill" id="qSave">Guardar lista</button><button class="link" id="qClear">Vaciar</button></div><div id="queue" class="scroll"></div></div>
+    <div class="view" id="view-albumes"><div class="vhead"><h2>Álbumes</h2><select id="albSort" aria-label="Ordenar álbumes"><option value="artist">por artista</option><option value="album">por nombre</option><option value="year">por año</option><option value="added">recientes</option></select></div><input id="albFind" class="find" placeholder="Buscar álbum o artista"><div id="albums" class="scroll"></div></div>
+    <div class="view scroll" id="view-biblioteca"></div>
+    <div class="view" id="view-radio"></div>
+  </section>
+
+  <footer id="foot">
+    <button id="bSettings" class="ic sm" title="Ajustes" aria-label="Ajustes"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-2.7 1.1V21a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-2.7-1.1l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.6 1.6 0 0 0 3.6 15H3a2 2 0 1 1 0-4h.1a1.6 1.6 0 0 0 1.1-2.7l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.6 1.6 0 0 0 9.7 4.6V4a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 2.7 1.1l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0 1.1 2.7H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z"/></svg></button>
+    <span class="sp"></span>
+    <b class="brand">SEBA &amp; KING</b><i class="brand2">reproductor</i>
+  </footer>
+  <div id="eqPanel" hidden>
+    <div class="eqHead"><h3>Ecualizador</h3><label class="sw"><input type="checkbox" id="eqOn"><i></i><span>Encendido</span></label><button id="eqX" class="ic sm" aria-label="Cerrar ecualizador"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <div id="eqPresets"></div>
+    <div id="eqBands"></div>
+    <label class="eqNight"><input type="checkbox" id="eqNight"><span><b>Nivelar volumen</b><small>Sube lo bajito y calma lo fuerte: ideal de noche o con películas.</small></span></label>
+  </div>
+  <div id="grip" title="Cambiar tamaño"></div>
+</main>
+
+<audio id="a" preload="auto"></audio><audio id="a2" preload="auto"></audio>
+<img id="duo" src="img/duo.webp" alt="Seba y King">
+<div id="mini">
+  <div id="miniBar">
+    <button id="mPrev" class="ic" aria-label="Anterior"><svg viewBox="0 0 24 24" class="fill"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg></button>
+    <button id="mPlay" class="ic" aria-label="Reproducir o pausar"><svg viewBox="0 0 24 24" class="fill"><path id="mIcon" d="M8 5v14l11-7z"/></svg></button>
+    <button id="mNext" class="ic" aria-label="Siguiente"><svg viewBox="0 0 24 24" class="fill"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg></button>
+    <button id="mPin" class="ic" aria-label="Siempre encima" title="Siempre encima de las demás ventanas"><svg viewBox="0 0 24 24"><path d="M9 3h6l-1 6 4 3v2H6v-2l4-3zM12 14v7"/></svg></button>
+    <div id="miniProg"><i></i></div>
+    <button id="mOpen" class="ic" aria-label="Abrir el reproductor" title="Abrir el reproductor"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+  </div>
+  <div id="miniTitle"></div>
+  <i id="miniNote" hidden>♪</i>
+</div>
+
+<div id="pop" hidden></div>
+<div id="dlg" hidden><div class="box"><div class="ribbon"></div><h3 id="dlgT"></h3><div id="dlgB"></div><div class="btns" id="dlgBtns"></div></div></div>
+<div id="toast" hidden></div>
+<div id="drop" hidden><div><b>Suelta para agregar</b><small>música, videos, carpetas, listas o subtítulos</small></div></div>
+
+<div id="intro">
+  <div class="enso"></div>
+  <img src="img/duo.webp" alt="">
+  <h1>SEBA &amp; KING</h1><h2>reproductor</h2>
+  <div class="ribbon">SEBA &amp; KING · REPRODUCTOR ✦ UN COMPLEMENTO DE CORTO SUITE ✦ POWERED BY THE EMPIRE</div>
+  <div class="load"><div><i id="introBar"></i></div><span id="introMsg">Afinando el shamisen…</span><span>clic para saltar</span></div>
+  <small class="cred">Un producto de the empire · concepto: Miguel Rincón · desarrollo: the empire Labs</small>
+</div>
+<script src="app.js"></script>
+<script src="presets.js"></script>
+<script src="escena.js"></script>
+<script src="biblio.js"></script>
+<script src="extra.js"></script>
+</body>
+</html>
