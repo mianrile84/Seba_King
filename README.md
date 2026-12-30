@@ -12,6 +12,19 @@ Complemento independiente de Corto Suite · un producto de the empire</p>
 
 ---
 
+## Descargar
+
+**[Descargar Seba y King para Windows](https://github.com/mianrile84/Seba_King/releases/latest/download/Instalar-Seba-y-King-Windows.exe)** · gratis y de código abierto · versión 1.5.1.
+Próximamente: macOS y Linux.
+
+Cada versión trae `SHA256.txt` con la huella del instalador. Para comprobarla en PowerShell:
+`Get-FileHash .\Instalar-Seba-y-King-Windows.exe`.
+
+### Si Windows muestra «Windows protegió su PC»
+
+Pasa con los programas nuevos que aún no tienen firma de código. Toca **Más información** y luego
+**Ejecutar de todas formas**. La política de firma está en [FIRMA-DE-CODIGO.md](FIRMA-DE-CODIGO.md).
+
 ## Qué es
 
 Seba y King es un reproductor de música, video y radio para Windows. Reproduce prácticamente cualquier
