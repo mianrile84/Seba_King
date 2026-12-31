@@ -122,25 +122,27 @@
   box.addEventListener('input', e => { if (e.target.id === 'libQ') { P.libQ = e.target.value; libRenderBody(); } });
   box.addEventListener('keydown', e => {
     if (e.target.id !== 'libQ') return;
-    if (e.key === 'Escape') { e.target.value = ''; P.libQ = ''; libRenderBody(); }
+    if (e.key === 'Escape') { P.libQ = ''; P.libFind = false; renderLibrary(); }
     if (e.key === 'Enter' && lastRes.length) { setCH(null); addToQueue(lastRes.map(asQ), 'replace'); }
     e.stopPropagation(); // que espacio, flechas y letras no manejen el reproductor mientras escribes
   });
   box.addEventListener('click', e => {
-    const t = e.target.closest('[data-lm],[data-lp],[data-la],[data-lr],[data-ld],[data-lf],[data-lfa]'); if (!t) return;
+    const t = e.target.closest('[data-lt],[data-lm],[data-lp],[data-la],[data-lr],[data-ld],[data-lf],[data-lfa]'); if (!t) return;
     e.stopPropagation();
     const items = P.libItems || [];
     const inDir = d => sortItems(items.filter(x => parts(x.path).join('/').startsWith(d + '/')));
-    if (t.dataset.lm) { P.libMode = t.dataset.lm; box.querySelectorAll('[data-lm]').forEach(b => b.classList.toggle('on', b === t)); if (P.libQ) { P.libQ = ''; $('#libQ').value = ''; } libRenderBody(); return; }
+    if (t.dataset.lt === 'dirs') { P.libDirsOpen = !P.libDirsOpen; renderLibrary(); return; }
+    if (t.dataset.lt === 'find') { P.libFind = !P.libFind; if (!P.libFind) P.libQ = ''; else P.libFocus = true; renderLibrary(); return; }
+    if (t.dataset.lm) { P.libMode = t.dataset.lm; box.querySelectorAll('[data-lm]').forEach(b => b.classList.toggle('on', b === t)); if (P.libQ) { P.libQ = ''; if ($('#libQ')) $('#libQ').value = ''; } libRenderBody(); return; }
     if (t.dataset.la != null) { const x = items.find(y => y.path === t.dataset.la); if (x) { addToQueue([asQ(x)], 'add'); toast('Agregado a la lista'); } return; }
     if (t.dataset.lp != null) { const x = items.find(y => y.path === t.dataset.lp); if (x) addToQueue([asQ(x)], 'play'); return; }
     if (t.dataset.lr === 'play') { setCH(null); addToQueue(lastRes.map(asQ), 'replace'); return; }
     if (t.dataset.lr === 'add') { addToQueue(lastRes.map(asQ), 'add'); toast(`${lastRes.length} a la lista`); return; }
     if (t.dataset.lf != null) { const l = inDir(t.dataset.lf); if (!l.length) return toast('No hay nada para reproducir aquí'); setCH(null); addToQueue(l.map(asQ), 'replace'); toast(`${parts(t.dataset.lf).pop()}: ${l.length}`); return; }
     if (t.dataset.lfa != null) { const l = inDir(t.dataset.lfa); addToQueue(l.map(asQ), 'add'); toast(`${l.length} a la lista`); return; }
-    if (t.dataset.ld != null) { P.libDir = t.dataset.ld; libRenderBody(); const sc = $('#view-biblioteca'); sc.scrollTop = Math.min(sc.scrollTop, (box.querySelector('.libsearch') || {}).offsetTop || 0); return; }
+    if (t.dataset.ld != null) { P.libDir = t.dataset.ld; libRenderBody(); const sc = $('#view-biblioteca'); sc.scrollTop = 0; return; }
   });
   // al cambiar entre Música y Video, cada lado empieza en su propia raíz de carpetas
   let lane = '';
-  new MutationObserver(() => { const l = body.classList.contains('lane-video') ? 'video' : 'audio'; if (l !== lane) { lane = l; P.libDir = ''; P.libQ = ''; } }).observe(body, { attributes: true, attributeFilter: ['class'] });
+  new MutationObserver(() => { const l = body.classList.contains('lane-video') ? 'video' : 'audio'; if (l !== lane) { lane = l; P.libDir = ''; P.libQ = ''; P.libFind = false; } }).observe(body, { attributes: true, attributeFilter: ['class'] });
 })();

@@ -88,6 +88,7 @@
     <button data-v="albumes" class="aonly">Álbumes</button>
     <button data-v="biblioteca">Biblioteca</button>
     <button data-v="radio" class="aonly radioonly">Radio</button>
+    <button data-v="tv" class="vonly tvonly">TV en vivo</button>
     <span class="sp"></span>
     <button id="bLoad" class="pill">+ Cargar</button>
   </nav>
@@ -99,6 +100,7 @@
     <div class="view" id="view-albumes"><div class="vhead"><h2>Álbumes</h2><select id="albSort" aria-label="Ordenar álbumes"><option value="artist">por artista</option><option value="album">por nombre</option><option value="year">por año</option><option value="added">recientes</option></select></div><input id="albFind" class="find" placeholder="Buscar álbum o artista"><div id="albums" class="scroll"></div></div>
     <div class="view scroll" id="view-biblioteca"></div>
     <div class="view" id="view-radio"></div>
+    <div class="view" id="view-tv"></div>
   </section>
 
   <footer id="foot">
@@ -148,5 +150,6 @@
 <script src="escena.js"></script>
 <script src="biblio.js"></script>
 <script src="extra.js"></script>
+<script src="tv.js"></script>
 </body>
 </html>

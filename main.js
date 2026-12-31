@@ -11,6 +11,7 @@ const online = require('./lib/online');
 const library = require('./lib/library');
 const tags = require('./lib/tags');
 const radio = require('./lib/radio');
+const tvLib = require('./lib/tv');
 const cast = require('./lib/cast');
 
 app.setAppUserModelId('theempire.SebaYKing');
@@ -58,7 +59,7 @@ const dataDir = () => app.getPath('userData');
 let settings = {};
 const DEFAULTS = { theme: 'sumi', volume: 0.85, muted: false, online: true, onTop: true, mode: 'tercio', view: 'letra', shuffle: false, repeat: 'off', subSize: 'm', queue: [], index: 0, positions: {}, history: {}, lyricOffset: {}, prefs: {}, firstRun: true, intro: true, channel: null,
   // 1.3
-  crossfade: 0, gaplessAlbum: true, rgMode: 'track', rgPre: 0, rgClip: true, rgAuto: false, radio: true, radioPresets: true, presetUrls: {}, radioBrowser: true, cast: true, radios: [], smart: null, historyLog: [] };
+  crossfade: 0, gaplessAlbum: true, rgMode: 'track', rgPre: 0, rgClip: true, rgAuto: false, tv: true, tvExtra: true, tvs: [], tvSrc: 'co', tvSources: [], radio: true, radioPresets: true, presetUrls: {}, radioBrowser: true, cast: true, radios: [], smart: null, historyLog: [] };
 function loadSettings() { try { settings = Object.assign({}, DEFAULTS, JSON.parse(fs.readFileSync(path.join(dataDir(), 'ajustes.json'), 'utf8'))); } catch (e) { settings = Object.assign({}, DEFAULTS); } }
 let saveT = null;
 function saveSettings() { clearTimeout(saveT); saveT = setTimeout(() => { try { fs.writeFileSync(path.join(dataDir(), 'ajustes.json'), JSON.stringify(settings)); } catch (e) {} }, 400); }
@@ -329,6 +330,29 @@ function handlers() {
   h('rg:analyze', async p => { const r = await tags.analyze(p); if (r) library.setRgCalc(p, r); return r; });
   h('rg:computeLib', all => { startRg(!!all); return true; });
   // ---- 1.3: radio por internet ----
+  // televisión en vivo
+  h('tv:sources', () => tvLib.sources(settings.tvExtra !== false));
+  h('tv:addSource', async o => {
+    const url = String((o && o.url) || '').trim(); if (!/^https?:\/\//i.test(url)) return { error: 'La dirección debe empezar por http:// o https://' };
+    const r = await tvLib.probeSource(url); if (r.error) return r;
+    settings.tvSources = (settings.tvSources || []).filter(x => x.url !== url); settings.tvSources.push({ id: r.id, name: (o.name || '').trim() || url.replace(/^https?:\/\//, '').split('/')[0], url });
+    tvLib.setCustom(settings.tvSources); saveSettings(); return { ok: true, id: r.id, count: r.count };
+  });
+  h('tv:removeSource', id => { settings.tvSources = (settings.tvSources || []).filter(x => x.id !== id); tvLib.setCustom(settings.tvSources); saveSettings(); return true; });
+  h('tv:searchAll', q => settings.tv === false ? { error: 'La TV en vivo está apagada en Ajustes' } : tvLib.searchAll(q, settings.tvExtra !== false));
+  h('tv:list', (id, o) => settings.tv === false ? { error: 'La TV en vivo está apagada en Ajustes' } : tvLib.list(id, o || {}));
+  h('tv:url', (u, o) => settings.tv === false ? { error: 'La TV en vivo está apagada en Ajustes' } : media.liveUrl(u, o || {}));
+  h('tv:import', async () => {
+    const r = await dialog.showOpenDialog(win, { title: 'Importar canales (lista M3U)', filters: [{ name: 'Listas de canales', extensions: ['m3u', 'm3u8'] }], properties: ['openFile'] });
+    if (r.canceled || !r.filePaths[0]) return null;
+    try { return tvLib.parseM3U(fs.readFileSync(r.filePaths[0], 'utf8'), 'file:///'); } catch (e) { return { error: e.message }; }
+  });
+  h('tv:export', async l => {
+    const r = await dialog.showSaveDialog(win, { title: 'Exportar mis canales', defaultPath: 'Mis canales.m3u', filters: [{ name: 'Lista M3U', extensions: ['m3u'] }] });
+    if (r.canceled || !r.filePath) return false;
+    const t = '#EXTM3U\n' + (l || []).map(c => `#EXTINF:-1${c.logo ? ` tvg-logo="${c.logo}"` : ''}${c.group ? ` group-title="${c.group}"` : ''},${c.name}\n${c.ref ? `#EXTVLCOPT:http-referrer=${c.ref}\n` : ''}${c.ua ? `#EXTVLCOPT:http-user-agent=${c.ua}\n` : ''}${c.url}`).join('\n') + '\n';
+    fs.writeFileSync(r.filePath, t); return true;
+  });
   h('radio:url', (u, key) => settings.radio === false ? { error: 'La radio por internet está apagada en Ajustes' } : media.radioUrl(u, key));
   h('radio:search', q => settings.radio === false || settings.radioBrowser === false ? { error: 'El buscador de emisoras está apagado en Ajustes' } : radio.search(q, (u, o) => net.fetch(u, o)));
   h('radio:click', id => { if (settings.radio !== false && settings.radioBrowser !== false) radio.click(id, (u, o) => net.fetch(u, o)); });
@@ -376,7 +400,7 @@ app.whenReady().then(async () => {
   const port = await media.start(cacheDir());
   mediaBaseStr = media.fileUrl('').replace(/\/f\?p=$/, '');
   online.init(cacheDir(), (u, o) => net.fetch(u, o));
-  library.init(dataDir());
+  library.init(dataDir()); tvLib.init(dataDir()); tvLib.setCustom(settings.tvSources);
   handlers();
   const a = parseArgs(process.argv.slice(1));
   if (a.files.length) pending.push(a);

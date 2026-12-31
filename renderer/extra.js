@@ -342,7 +342,7 @@ function smartEditor(sl, kind) {
 
 /* ================= radio por internet ================= */
 const radios = () => (S.radios = Array.isArray(S.radios) ? S.radios : []);
-let radioResults = [], radioQ = '';
+let radioResults = [], radioQ = '', radioFind = false;
 const PRESETS = (window.SK_PRESETS || []).flatMap(g => g.list.map(x => ({ ...x, group: g.group })));
 const presetOpen = { co: true, int: true };
 function radioRow(st, k, mine, preset) {
@@ -356,22 +356,21 @@ window.renderRadio = () => {
   const box = $('#view-radio');
   if (S.radio === false) { box.innerHTML = '<div class="empty"><b>Radio apagada</b>La radio por internet está apagada en Ajustes.</div>'; return; }
   const mine = radios();
-  box.innerHTML = `<div class="vhead"><h2>Radio</h2><span>en vivo por internet</span></div>
-    <div class="row-btns"><button class="pill acc" id="rdAdd">+ Agregar emisora</button><button class="pill" id="rdImp">Importar M3U / PLS</button>${mine.length ? '<button class="link" id="rdExp">Exportar</button>' : ''}</div>
-    <div class="scroll" id="rdScroll" style="flex:1;min-height:0;padding-bottom:110px">
+  box.innerHTML = `<div class="vtools"><button class="pill acc" id="rdAdd">+ Emisora</button><button class="pill" id="rdImp">Importar M3U / PLS</button>${mine.length ? '<button class="link" id="rdExp">Exportar</button>' : ''}<span class="sp"></span>${S.radioBrowser !== false ? `<button class="ic sm ${radioFind ? 'on' : ''}" id="rdFind" title="Buscar emisoras (Radio Browser)" aria-label="Buscar emisoras"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg></button>` : ''}</div>
+    ${S.radioBrowser !== false && radioFind ? `<div class="rdfind"><div class="libsearch inline"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><input id="rdQ" type="search" placeholder="Nombre, ciudad o estilo · Enter para buscar" value="${esc(radioQ)}"></div>
+      <div class="row-btns" style="margin:6px 0 2px">${['Colombia', 'Salsa', 'Jazz', 'Rock', 'Clásica', 'Noticias', 'Lo-fi'].map(t => `<button class="chip" data-tag="${t}">${t}</button>`).join('')}</div></div>` : ''}
+    <div class="scroll" id="rdScroll" style="flex:1;min-height:0;padding-bottom:20px">
+      ${S.radioBrowser !== false && radioFind ? `<div id="rdRes">${radioResults.map((st, k) => radioRow(st, k, false)).join('')}</div>` : ''}
       <div class="section">MIS EMISORAS</div>
       ${mine.length ? mine.map((st, k) => radioRow(st, k, true)).join('') : '<div class="muted" style="padding:4px 2px 8px">Guarda tus emisoras favoritas: agrégalas con su dirección, impórtalas de una lista .m3u o .pls, o búscalas abajo.</div>'}
       ${S.radioPresets !== false ? (window.SK_PRESETS || []).map(g => `<div class="section presec" data-pg="${g.group}" style="cursor:pointer">${presetOpen[g.group] ? '▾' : '▸'} PREDEFINIDAS · ${esc(g.title.toUpperCase())} <small style="letter-spacing:0;font-weight:400">· ${g.list.length}</small></div>${presetOpen[g.group] ? PRESETS.map((st, k) => st.group === g.group ? radioRow(st, k, false, true) : '').join('') : ''}`).join('') : ''}
-      ${S.radioBrowser !== false ? `<div class="section">BUSCAR EMISORAS <small style="letter-spacing:0;font-weight:400">· Radio Browser</small></div>
-      <input id="rdQ" class="find" placeholder="Nombre, ciudad o estilo" value="${esc(radioQ)}">
-      <div class="row-btns" style="margin:8px 0">${['Colombia', 'Salsa', 'Jazz', 'Rock', 'Clásica', 'Noticias', 'Lo-fi'].map(t => `<button class="chip" data-tag="${t}">${t}</button>`).join('')}</div>
-      <div id="rdRes">${radioResults.map((st, k) => radioRow(st, k, false)).join('')}</div>` : '<p class="muted">El buscador de emisoras está apagado en Ajustes.</p>'}
     </div>`;
+  if ($('#rdFind')) $('#rdFind').onclick = () => { radioFind = !radioFind; renderRadio(); if (radioFind && $('#rdQ')) $('#rdQ').focus(); };
   $('#rdAdd').onclick = addRadioDlg;
   $('#rdImp').onclick = async () => { const l = await sk.inv('radio:import'); if (!l || l.error || !l.length) return toast('No encontré emisoras en ese archivo'); const have = new Set(radios().map(x => x.url)); const nu = l.filter(x => !have.has(x.url)); radios().push(...nu); save({ radios: S.radios }); renderRadio(); toast(`${nu.length} ${nu.length === 1 ? 'emisora agregada' : 'emisoras agregadas'}`); };
   if ($('#rdExp')) $('#rdExp').onclick = () => sk.inv('radio:export', radios()).then(r => r && toast('Emisoras exportadas'));
   const q = $('#rdQ');
-  if (q) q.onkeydown = e => { if (e.key === 'Enter') radioSearch({ name: q.value.trim() }); };
+  if (q) q.onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter') radioSearch({ name: q.value.trim() }); if (e.key === 'Escape') { radioFind = false; renderRadio(); } };
   box.onclick = e => {
     const tag = e.target.closest('[data-tag]'); if (tag) { const t = tag.dataset.tag; return radioSearch(t === 'Colombia' ? { countrycode: 'CO' } : { tag: t.toLowerCase() }); }
     const del = e.target.closest('[data-del]'); if (del) { const k = +del.dataset.del; const st = radios()[k]; return confirmDlg('¿Quitar la emisora?', `«${esc(st.name)}» sale de tus emisoras.`, 'Quitar', () => { radios().splice(k, 1); save({ radios: S.radios }); renderRadio(); }); }

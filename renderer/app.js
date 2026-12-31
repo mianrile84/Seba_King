@@ -263,6 +263,8 @@ function setLane(l) {
   let view = S.view;
   if (view === 'letra' || view === 'pistas') view = l === 'video' ? 'pistas' : 'letra';
   if (view === 'albumes' && l === 'video') view = 'biblioteca';
+  if (view === 'radio' && l === 'video') view = 'tv';
+  if (view === 'tv' && l === 'audio') view = 'radio';
   setView(view, true);
   if (view === 'biblioteca') renderLibrary();
   save({ lane: l }); persistQueue();
@@ -855,12 +857,16 @@ $('#queue').addEventListener('dragend', () => { dragI = null; $$('.qi.dragover')
 function setView(name, auto) {
   if (name === 'letra' && document.body.classList.contains('kind-video')) name = 'pistas';
   if (name === 'pistas' && !document.body.classList.contains('kind-video')) name = 'letra';
+  // Radio es de Música y TV en vivo de Video: al cambiar de lado, cada una pasa a la otra
+  if (name === 'radio' && document.body.classList.contains('kind-video')) name = 'tv';
+  if (name === 'tv' && !document.body.classList.contains('kind-video')) name = 'radio';
   S.view = name; if (!auto) save({ view: name });
   $$('#tabs button[data-v]').forEach(b => b.classList.toggle('on', b.dataset.v === name));
   $$('.view').forEach(x => x.classList.toggle('on', x.id === 'view-' + name));
   if (name === 'albumes') renderAlbums();
   if (name === 'biblioteca') renderLibrary();
   if (name === 'radio' && window.renderRadio) renderRadio();
+  if (name === 'tv' && window.renderTv) renderTv();
   if (name === 'pistas') renderTracks();
   if (name === 'lista') renderQueueActive();
   if (name === 'letra') { P.lyrIdx = -2; syncLyrics(time()); }
@@ -989,18 +995,22 @@ async function renderLibrary() {
   P.libItems = items; P.libRoots = mine.map(f => f.path);
   const n = libKind === 'video' ? sum.video : sum.music;
   const keepQ = document.activeElement && document.activeElement.id === 'libQ';
-  // 1.5: carpetas plegadas en una línea, buscador y vista (lista / carpetas) arriba; el resto cambia sin redibujar todo
-  let h = `<div class="vhead"><h2>${libKind === 'video' ? 'Videoteca' : 'Biblioteca de música'}</h2><span>${n.toLocaleString('es')} ${libKind === 'video' ? 'videos' : 'canciones'}</span></div>
-  <details class="box2 libdirs" ${(!mine.length || P.libDirsOpen) ? 'open' : ''}><summary><span class="section">${mine.length} CARPETA${mine.length === 1 ? '' : 'S'} DE ${libKind === 'video' ? 'VIDEO' : 'MÚSICA'}</span><span class="sp"></span><button class="link" data-x="rescan">Actualizar</button><button class="link" data-x="add" style="color:var(--acc2)">+ Agregar carpeta</button></summary>
-  ${mine.length ? mine.map(f => `<div class="fold"><span title="${esc(f.path)}">${esc(f.path)}</span><button class="link" data-rm="${esc(f.path)}">Quitar</button></div>`).join('') : `<div class="muted" style="padding:2px 0 4px">${libKind === 'video' ? 'Agrega tus carpetas de series y películas' : 'Agrega tus carpetas de música'}: Seba & King las recorre completas, también las subcarpetas. Música y video quedan en bibliotecas separadas.</div>`}
-  </details>
+  // 1.6: sin título grande; una barra fija con Artistas/Series | Carpetas, el conteo, las carpetas y la lupa
+  const icS = '<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>';
+  const icF = '<svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>';
+  const dirsOpen = !mine.length || P.libDirsOpen;
+  let h = `<div class="libtools"><div class="vtools">${items.length ? `<div class="seg" role="tablist"><button data-lm="lista" class="${P.libMode !== 'carpetas' ? 'on' : ''}">${libKind === 'video' ? 'Series' : 'Artistas'}</button><button data-lm="carpetas" class="${P.libMode === 'carpetas' ? 'on' : ''}">Carpetas</button></div>` : ''}
+    <span class="cnt">${n.toLocaleString('es')} ${libKind === 'video' ? 'videos' : 'canciones'}</span><span class="sp"></span>
+    <button class="ic sm ${dirsOpen ? 'on' : ''}" data-lt="dirs" title="Carpetas de la ${libKind === 'video' ? 'videoteca' : 'biblioteca'}" aria-label="Carpetas de la biblioteca">${icF}</button>
+    ${items.length ? `<button class="ic sm ${P.libFind ? 'on' : ''}" data-lt="find" title="Buscar" aria-label="Buscar">${icS}</button>` : ''}</div>
+    ${P.libFind && items.length ? `<div class="libsearch inline">${icS}<input id="libQ" type="search" autocomplete="off" spellcheck="false" placeholder="${libKind === 'video' ? 'Buscar serie, película, capítulo o carpeta…' : 'Buscar canción, artista, álbum o carpeta…'}" value="${esc(P.libQ || '')}"></div>` : ''}</div>
+  ${dirsOpen ? `<div class="box2 libdirs"><div class="head"><span class="section">${mine.length} CARPETA${mine.length === 1 ? '' : 'S'} DE ${libKind === 'video' ? 'VIDEO' : 'MÚSICA'}</span><span class="sp"></span><button class="link" data-x="rescan">Actualizar</button><button class="link" data-x="add" style="color:var(--acc2)">+ Agregar carpeta</button></div>
+  ${mine.length ? mine.map(f => `<div class="fold"><span title="${esc(f.path)}">${esc(f.path)}</span><button class="link" data-rm="${esc(f.path)}">Quitar</button></div>`).join('') : `<div class="muted" style="padding:2px 0 4px">${libKind === 'video' ? 'Agrega tus carpetas de series y películas' : 'Agrega tus carpetas de música'}: Seba & King las recorre completas, también las subcarpetas. Música y video quedan en bibliotecas separadas.</div>`}</div>` : ''}
   ${libProg || sum.scanning ? `<div class="muted libprog"><span class="spin"></span><span id="libProg">${libProg ? libProgText(libProg) : 'Actualizando la biblioteca…'}</span></div>` : ''}`;
-  if (items.length) h += `<div class="libsearch"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><input id="libQ" type="search" autocomplete="off" spellcheck="false" placeholder="${libKind === 'video' ? 'Buscar serie, película, capítulo o carpeta…' : 'Buscar canción, artista, álbum o carpeta…'}" value="${esc(P.libQ || '')}"><div class="seg" role="tablist"><button data-lm="lista" class="${P.libMode !== 'carpetas' ? 'on' : ''}">${libKind === 'video' ? 'Series' : 'Artistas'}</button><button data-lm="carpetas" class="${P.libMode === 'carpetas' ? 'on' : ''}">Carpetas</button></div></div>`;
   h += `<div id="libBody"></div>`;
   box.innerHTML = h;
-  box.querySelector('.libdirs').addEventListener('toggle', e => { P.libDirsOpen = e.target.open; });
   libRenderBody();
-  if (keepQ && $('#libQ')) { const q = $('#libQ'); q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
+  if ((keepQ || P.libFocus) && $('#libQ')) { P.libFocus = false; const q = $('#libQ'); q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
 }
 // Lo que va debajo del buscador: resultados, carpetas o la vista de siempre
 function libRenderBody() {
@@ -1018,7 +1028,7 @@ function libDefaultHtml(libKind, items) {
     h += `<div class="section">CÓMO REPRODUCIR</div><div class="modes">
       ${libKind === 'video' ? `<button class="mode" data-m="serie"><b>Serie en orden</b><small>del capítulo donde quedaste al final</small></button>` : `<button class="mode" data-m="todo"><b>Todo en orden</b><small>por artista y álbum</small></button>`}
       <button class="mode" data-m="aleatorio"><b>Aleatorio</b><small>de toda tu ${libKind === 'video' ? 'videoteca' : 'música'}</small></button>
-      <button class="mode ${(CH() && CH().mode === 'canal') ? 'hot' : ''}" data-m="canal"><b>Canal de TV</b><small>${libKind === 'video' ? 'sin fin, sin repetir' : 'radio sin fin'}</small></button></div>`;
+      <button class="mode ${(CH() && CH().mode === 'canal') ? 'hot' : ''}" data-m="canal"><b>${libKind === 'video' ? 'Canal de TV' : 'Radio sin fin'}</b><small>${libKind === 'video' ? 'sin fin, sin repetir' : 'toda tu música, sin parar'}</small></button></div>`;
     if ((CH() && CH().mode === 'canal')) {
       const up = P.queue.slice(P.idx, P.idx + 3);
       h += `<div class="box2"><div class="head"><div class="section">AL AIRE</div><button class="link" data-x="offair">Apagar canal</button></div>${up.map((x, k) => `<div class="fold"><span><b style="color:${k ? 'var(--mut)' : 'var(--acc2)'};font-weight:600;margin-right:10px">${k ? 'luego' : 'ahora'}</b>${esc(x.series ? `${x.series} · T${x.season}E${x.episode}` : (x.title || stem(x.path)))}</span></div>`).join('')}</div>`;

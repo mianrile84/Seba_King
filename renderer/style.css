@@ -525,3 +525,34 @@ body:not(.compact):not(.full) .brand2{font-size:11px}
 .libprog{display:flex;align-items:center;gap:8px;padding:2px 2px 4px}
 .libprog .spin{width:12px;height:12px;border-radius:50%;border:2px solid var(--line2);border-top-color:var(--acc);animation:gira .8s linear infinite;flex:none}
 @keyframes gira{to{transform:rotate(360deg)}}
+
+/* ---- 1.6: barras fijas con lupa (biblioteca, radio y TV) y TV en vivo ---- */
+#view-biblioteca{padding-bottom:20px}
+#view-tv{gap:8px}
+.vtools{display:flex;align-items:center;gap:6px;min-height:34px;flex:none}
+.vtools .cnt{font-size:11.5px;color:var(--mut);white-space:nowrap;margin-left:4px}
+.vtools .ic.sm{width:32px;height:32px;border-radius:9px}
+.vtools .ic.sm.on{background:var(--bg3);color:var(--acc2)}
+.libtools{position:sticky;top:0;z-index:4;background:var(--bg);padding:2px 0 6px;margin-top:-4px}
+.libsearch.inline{position:relative;top:auto;padding:6px 0 0;background:transparent}
+.libsearch.inline>svg{top:15px}
+.libsearch.inline input{flex:1;min-width:0;height:32px;border-radius:9px;border:1px solid var(--line2);background:var(--bg2);color:var(--tx);padding:0 10px 0 32px;font:inherit;font-size:13px;outline:none}
+.libsearch.inline input:focus{border-color:var(--acc)}
+.libdirs .head{display:flex;align-items:center;gap:10px}.libdirs .head .section{margin:0}
+.rdfind{flex:none}
+.chip.on{background:var(--acc);color:var(--acctx);font-weight:600}
+.chip.tiny{font-size:9.5px;padding:1px 6px;margin-left:4px;vertical-align:1px}
+.srcs,.grp{margin:2px 0 6px}
+.grp{max-height:64px;overflow:auto}
+.tvrow{gap:10px}
+.tvrow .lg{width:40px;height:30px;border-radius:6px;background:var(--bg3);flex:none;display:flex;align-items:center;justify-content:center;overflow:hidden;position:relative}
+.tvrow .lg img{position:absolute;inset:2px;width:calc(100% - 4px);height:calc(100% - 4px);object-fit:contain}
+.tvrow .lg span{font-weight:700;color:var(--mut);font-size:13px}
+.tvrow .lg img+span{display:none}
+.tvrow .tx{flex:1;min-width:0;display:flex;flex-direction:column}
+.tvrow .tx b{font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tvrow .tx small{color:var(--mut);font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.notv .tvonly{display:none!important}
+.chip .cx{font-style:normal;margin-left:6px;opacity:.6;font-weight:700}.chip .cx:hover{opacity:1}
+.chip.add{background:transparent;border:1px dashed var(--line2);color:var(--acc2)}
+.libsearch.inline .pill{flex:none;height:32px}
