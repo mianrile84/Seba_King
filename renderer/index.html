@@ -2,11 +2,12 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob: http: https:; media-src 'self' blob: http://127.0.0.1:*; connect-src 'self' http://127.0.0.1:*; style-src 'self' 'unsafe-inline'; font-src 'self'; script-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob: http: https:; media-src 'self' blob: http://127.0.0.1:*; connect-src 'self' http://127.0.0.1:*; style-src 'self' 'unsafe-inline'; font-src 'self'; script-src 'self'; frame-src https://www.youtube-nocookie.com https://www.youtube.com">
 <title>Seba &amp; King</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body class="sumi kind-audio mode-tercio">
+<script src="tema.js"></script>
 <div id="hit"></div>
 
 <main id="panel">
@@ -27,6 +28,7 @@
     <div id="stage">
       <div id="scene" aria-hidden="true"><img id="sceneImg" alt="" draggable="false"><div id="dialGlow"></div><div id="notes"><i>♪</i><i>♫</i><i>♪</i></div></div>
       <video id="v" preload="auto" playsinline></video>
+      <div id="ytBox" hidden></div>
       <div id="tvGlass"></div>
       <div id="subline" class="sub-m"></div>
       <div id="busy" hidden><i></i><span>Preparando…</span></div>
@@ -115,6 +117,7 @@
     <label class="eqNight"><input type="checkbox" id="eqNight"><span><b>Nivelar volumen</b><small>Sube lo bajito y calma lo fuerte: ideal de noche o con películas.</small></span></label>
   </div>
   <div id="grip" title="Cambiar tamaño"></div>
+<div class="rz" data-rz="n"></div><div class="rz" data-rz="s"></div><div class="rz" data-rz="e"></div><div class="rz" data-rz="w"></div><div class="rz" data-rz="nw"></div><div class="rz" data-rz="ne"></div><div class="rz" data-rz="sw"></div><div class="rz" data-rz="se"></div>
 </main>
 
 <audio id="a" preload="auto"></audio><audio id="a2" preload="auto"></audio>
@@ -151,5 +154,7 @@
 <script src="biblio.js"></script>
 <script src="extra.js"></script>
 <script src="tv.js"></script>
+<script src="calificar.js"></script>
+<script src="vistas.js"></script>
 </body>
 </html>

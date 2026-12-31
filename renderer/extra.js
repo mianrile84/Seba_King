@@ -168,8 +168,9 @@ window.queueMenuExtra = (e, i) => {
   const paths = idxs.map(k => P.queue[k]).filter(Boolean).filter(x => x.kind === 'audio' && !x.radio).map(x => x.path);
   menu({ x: e.clientX, y: e.clientY }, [
     ...(many ? [] : [{ t: 'Reproducir', f: () => playIndex(i, null) }]),
-    { t: many ? `Sonar después de esta (${idxs.length})` : 'Sonar después de esta', f: () => { const items = idxs.map(k => P.queue[k]); const cur = P.queue[P.idx]; P.queue = P.queue.filter((x, k) => !P.sel.has(k)); let at = P.queue.indexOf(cur); P.queue.splice(at + 1, 0, ...items); P.idx = P.queue.indexOf(cur); P.sel.clear(); renderQueue(); persistQueue(); } },
+    { t: many ? `Reproducir a continuación (${idxs.length})` : 'Reproducir a continuación', f: () => { const items = idxs.map(k => P.queue[k]); const cur = P.queue[P.idx]; P.queue = P.queue.filter((x, k) => !P.sel.has(k)); let at = P.queue.indexOf(cur); P.queue.splice(at + 1, 0, ...items); P.idx = P.queue.indexOf(cur); P.sel.clear(); renderQueue(); persistQueue(); } },
     ...(paths.length ? [{ t: many ? `Editar etiquetas (${paths.length} canciones)…` : 'Editar etiquetas…', f: () => editTags(paths) }] : []),
+    ...(!many && window.whereItem && whereItem(P.queue[i]) ? [whereItem(P.queue[i])] : []),
     { t: many ? `Quitar ${idxs.length} de la lista` : 'Quitar de la lista', f: () => { for (const k of idxs.slice().reverse()) removeAt(k); P.sel.clear(); paintSel(); } },
   ]);
   return true;
@@ -260,7 +261,7 @@ function smartEval(sl, items) {
   else out.sort((a, b) => natural(a.albumArtist || a.artist || '', b.albumArtist || b.artist || '') || natural(a.album || '', b.album || '') || (a.disc || 0) - (b.disc || 0) || (a.track || 0) - (b.track || 0));
   return +sl.limit > 0 ? out.slice(0, +sl.limit) : out;
 }
-const asQ = x => ({ path: x.path, kind: x.kind, title: x.title || stem(x.path), artist: x.artist, album: x.album, year: x.year, duration: x.duration, series: x.series, season: x.season, episode: x.episode, tagged: x.kind === 'audio' });
+const asQ = x => ({ path: x.path, kind: x.kind, title: x.title || stem(x.path), artist: x.artist, album: x.album, year: x.year, duration: x.duration, series: x.series, season: x.season, episode: x.episode, seasonLabel: x.seasonLabel, tagged: x.kind === 'audio' });
 window.logHistory = it => {
   if (!it) return;
   const L = S.historyLog = Array.isArray(S.historyLog) ? S.historyLog : [];

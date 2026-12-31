@@ -14,7 +14,7 @@ Complemento independiente de Corto Suite · un producto de the empire</p>
 
 ## Descargar
 
-**[Descargar Seba y King para Windows](https://github.com/mianrile84/Seba_King/releases/latest/download/Instalar-Seba-y-King-Windows.exe)** · gratis y de código abierto · versión 1.6.
+**[Descargar Seba y King para Windows](https://github.com/mianrile84/Seba_King/releases/latest/download/Instalar-Seba-y-King-Windows.exe)** · gratis y de código abierto · versión 1.7.10.
 Próximamente: macOS y Linux.
 
 Cada versión trae `SHA256.txt` con la huella del instalador. Para comprobarla en PowerShell:
@@ -35,17 +35,18 @@ Todo pasa en el equipo; lo que usa internet (portadas, letras, radio, TV en vivo
 Funciona solo o como complemento de **Corto Suite**: si la suite está instalada, aparece en su barra flotante.
 Seba toca el shamisen y King el shakuhachi.
 
-## Qué hace (versión 1.6)
+## Qué hace (versión 1.7.10)
 
 | Área | Funciones |
 |---|---|
-| **Reproducción** | Música y video con cambio automático; formatos difíciles (WMA, AIFF, APE, MKV, HEVC, AVI…) con FFmpeg; pistas de audio, subtítulos internos y externos, capítulos; velocidad, bucle A-B, imagen en imagen; retoma donde quedó |
-| **Música** | Letras sincronizadas, portadas, ecualizador de 10 bandas con 13 estilos, sin huecos y fundido, ReplayGain, editor de etiquetas |
-| **Biblioteca** | Carpetas de música y de video por separado, buscador y vista por carpetas, álbumes en estante, serie en orden (sigue en el capítulo donde quedaste), canal de TV en video y radio sin fin en música, listas inteligentes, historial |
+| **Reproducción** | Música y video con cambio automático; formatos difíciles (WMA, AIFF, APE, MKV, HEVC, AVI…) con FFmpeg; pistas de audio, subtítulos internos y externos (cada video con los suyos), capítulos; velocidad, bucle A-B, imagen en imagen; retoma donde quedó |
+| **Música** | Letras sincronizadas, portadas, ecualizador de 10 bandas con 13 estilos (se esconde solo en pantalla completa), sin huecos y fundido, ReplayGain, editor de etiquetas |
+| **Biblioteca** | Carpetas de música y de video por separado; las series se arman por carpeta (subcarpetas = temporadas o apartados como «Extras» u «OVAs»), sagas y colecciones de películas; debajo del reproductor, los capítulos de la serie que estás viendo; carátulas de internet o propias; clic derecho para ir a la ubicación del archivo; calificaciones de 1 a 5 estrellas; listas inteligentes, historial |
 | **Radio** | Emisoras predefinidas de Colombia e internacionales, buscador de emisoras, M3U y PLS |
-| **TV en vivo** | Canales gratuitos y legales por país, idioma y categoría ([iptv-org](https://github.com/iptv-org/iptv)); servicios extra gratis con publicidad (Pluto TV, Plex, Samsung TV Plus y otros, vía [Free-TV](https://github.com/Free-TV/IPTV)); mis canales; fuentes propias (listas M3U de tus servidores); buscador en todas las fuentes y botón para actualizar las listas |
+| **TV en vivo** | Canales gratuitos y legales ([iptv-org](https://github.com/iptv-org/iptv), [Free-TV](https://github.com/Free-TV/IPTV)) con filtros por país, idioma, tipo y servicio; favoritos; canales oficiales de YouTube en vivo; calidad automática que se adapta a tu internet y resincroniza audio y video en transmisiones largas; tus propias listas M3U (bajo tu decisión), con selector de canales y categorías; sección «Adultos +18» apagada por defecto |
+| **A la carta** | Películas, series, dibujos y noticieros de dominio público del Internet Archive, y canales temáticos que arman su programación con comerciales de época |
 | **Televisor** | Transmitir por DLNA o Chromecast en la red de la casa |
-| **Ventana** | Tercio de pantalla, media pantalla, flotante, pantalla completa y la forma flotante con escena (tele o radio) |
+| **Ventana** | Tercio, media pantalla, dos tercios, pantalla entera, flotante (se mueve y cambia de tamaño libremente), pantalla completa y la forma flotante con escena; vistas de dos bloques (reproductor a un lado, listas al otro); barras de desplazamiento propias, delgadas y en el color del programa |
 
 ## Cómo correrlo desde el código
 

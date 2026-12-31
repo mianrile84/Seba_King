@@ -20,6 +20,9 @@ Piezas libres que vienen incluidas:
 
 Servicios gratuitos que se consultan solo si "Buscar en internet" está encendido (Ajustes):
 iTunes Search API (portadas y datos), MusicBrainz y Cover Art Archive (portadas), LRCLIB (letras sincronizadas).
+Videoteca y TV (desde la 1.7): TVmaze (carátulas y datos de series, CC BY-SA) e iTunes (carátulas de películas);
+catálogos de canales de iptv-org y Free-TV; Internet Archive (películas, series y comerciales de dominio público);
+reproductor oficial de YouTube para los canales de YouTube en vivo.
 ```
 
 Otras librerías: castv2-client, multicast-dns, node-taglib-sharp, koffi (MIT y licencias propias, ver cada paquete en npm).

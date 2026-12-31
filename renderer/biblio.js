@@ -43,9 +43,9 @@
   });
 
   /* ---------- controles en una fila si cabe ---------- */
-  function checkNarrow() { const w = $('#panel').clientWidth; const n = w < 590; if (body.classList.contains('narrow') !== n) body.classList.toggle('narrow', n); }
+  function checkNarrow() { const w = body.classList.contains('dos') ? $('#now').clientWidth + 40 : $('#panel').clientWidth; const n = w < 590; if (body.classList.contains('narrow') !== n) body.classList.toggle('narrow', n); }
   new ResizeObserver(() => { checkNarrow(); applySplit(); }).observe($('#panel'));
-  new MutationObserver(() => applySplit()).observe(body, { attributes: true, attributeFilter: ['class'] });
+  new MutationObserver(() => { applySplit(); checkNarrow(); }).observe(body, { attributes: true, attributeFilter: ['class'] });
   // los ajustes llegan un instante después de abrir
   let tries = 0; const wait = setInterval(() => { if (S.lane || ++tries > 40) { clearInterval(wait); applySplit(); checkNarrow(); } }, 150);
 
@@ -54,7 +54,7 @@
   const parts = p => String(p).split(/[\\/]+/).filter(Boolean);
   const dirOf = p => { const a = parts(p); a.pop(); return a.join('/'); };
   const fmtD = s => s ? `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}` : '';
-  const asQ = x => ({ path: x.path, kind: x.kind, title: x.title || stem(x.path), artist: x.artist, album: x.album, year: x.year, duration: x.duration, series: x.series, season: x.season, episode: x.episode, tagged: x.kind === 'audio' });
+  const asQ = x => ({ path: x.path, kind: x.kind, title: x.title || stem(x.path), artist: x.artist, album: x.album, year: x.year, duration: x.duration, series: x.series, season: x.season, episode: x.episode, seasonLabel: x.seasonLabel, tagged: x.kind === 'audio' });
   let lastRes = [];
 
   function sortItems(l) {
@@ -63,7 +63,7 @@
   }
   function row(x, kind) {
     const sub = kind === 'video'
-      ? (x.series ? `${x.series} · T${x.season}E${x.episode}` : parts(x.path).slice(-2, -1)[0] || '')
+      ? (x.series ? `${x.series} · ${epTag(x)}` : parts(x.path).slice(-2, -1)[0] || '')
       : [x.artist, x.album].filter(Boolean).join(' · ') || parts(x.path).slice(-2, -1)[0] || '';
     const seen = kind === 'video' && (S.watched || {})[x.path];
     return `<div class="ser lrow" data-lp="${esc(x.path)}" title="${esc(x.path)}"><span><b>${esc(x.title || stem(x.path))}</b><small>${esc(sub)}</small></span><small>${seen ? 'visto' : fmtD(x.duration)}</small><button class="ic sm ladd" data-la="${esc(x.path)}" title="Agregar a la lista" aria-label="Agregar a la lista"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button></div>`;

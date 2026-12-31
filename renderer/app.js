@@ -70,9 +70,12 @@ let OVF = 84;
 
 sk.on('mode', d => {
   OVF = d.ovf; document.documentElement.style.setProperty('--ovf', OVF + 'px');
-  document.body.classList.remove('mode-tercio', 'mode-mitad', 'mode-flotante', 'mode-completa', 'mode-mini');
+  document.body.classList.remove('mode-tercio', 'mode-mitad', 'mode-ancha', 'mode-max', 'mode-flotante', 'mode-completa', 'mode-mini');
   document.body.classList.add('mode-' + d.mode);
   document.body.classList.toggle('full', d.mode === 'completa');
+  // 1.7.1: en pantalla completa el ecualizador se esconde solo; al volver, reaparece si estaba abierto
+  if (d.mode === 'completa' && !P.fsMode) { P.eqBeforeFull = !$('#eqPanel').hidden; if (P.eqBeforeFull) toggleEq(false); }
+  else if (d.mode !== 'completa' && P.fsMode && P.eqBeforeFull) { P.eqBeforeFull = false; toggleEq(true); }
   P.fsMode = d.mode === 'completa';
   if (!P.fsMode) document.body.classList.remove('idle');
   sizeDuo(); checkCompact();
@@ -164,12 +167,17 @@ vidEl.addEventListener('click', () => { if (P.fsMode) togglePlay(); });
 let idleT = null;
 function wake() { document.body.classList.remove('idle'); clearTimeout(idleT); idleT = setTimeout(() => { if (P.fsMode && P.playing && $('#pop').hidden) document.body.classList.add('idle'); }, 2600); }
 
-// mover y cambiar tamaño en ventana flotante
+// 1.7.1: mover y cambiar tamaño libremente. Se arrastra desde la barra de arriba o el pie (donde no hay botones)
+// y se cambia el tamaño desde cualquier borde o esquina. Si la ventana estaba anclada, se suelta y queda flotante.
 (() => {
-  const g = $('#grip'); let st = null;
-  g.addEventListener('mousedown', e => { st = { x: e.screenX, y: e.screenY }; e.preventDefault(); });
-  window.addEventListener('mousemove', e => { if (!st) return; const dx = e.screenX - st.x, dy = e.screenY - st.y; if (dx || dy) { sk.resizeBy(dx, dy); st = { x: e.screenX, y: e.screenY }; } });
-  window.addEventListener('mouseup', () => { st = null; });
+  const libre = () => !document.body.classList.contains('mode-mini') && !document.body.classList.contains('full');
+  const start = (e, k) => { if (e.button !== 0 || !libre()) return; e.preventDefault(); sk.grab(k); };
+  window.addEventListener('mouseup', () => sk.release());
+  window.addEventListener('blur', () => sk.release());
+  $('#grip').addEventListener('mousedown', e => start(e, 'se'));
+  $$('.rz').forEach(r => r.addEventListener('mousedown', e => start(e, r.dataset.rz)));
+  const zona = e => !e.target.closest('button, input, select, textarea, a, label, #laneSel, #duo, .seg, [data-lt], #mFrame');
+  ['#top', '#foot'].forEach(sel => $(sel).addEventListener('mousedown', e => { if (zona(e)) start(e, 'move'); }));
 })();
 
 /* ---------------- ajustes ---------------- */
@@ -182,7 +190,7 @@ function persistQueue(now) {
   const f = () => sk.inv('settings:set', { lanes, lane: S.lane, queue: null, positions: S.positions, history: S.history, plays: S.plays, channels: S.channels, channel: null, resume: S.resume, avDelay: S.avDelay });
   if (now) f(); else saveT = setTimeout(f, 1500);
 }
-const slim = x => ({ path: x.path, kind: x.kind, title: x.title, artist: x.artist, album: x.album, year: x.year, duration: x.duration, cover: x.cover && !String(x.cover).includes('127.0.0.1') ? x.cover : undefined, series: x.series, season: x.season, episode: x.episode });
+const slim = x => ({ path: x.path, kind: x.kind, title: x.title, artist: x.artist, album: x.album, year: x.year, duration: x.duration, cover: x.cover && !String(x.cover).includes('127.0.0.1') ? x.cover : undefined, series: x.series, season: x.season, episode: x.episode, seasonLabel: x.seasonLabel });
 
 /* ---------------- abrir archivos ---------------- */
 async function openFiles(a) {
@@ -204,7 +212,7 @@ function addToQueue(paths, how) {
   if (!items.length) return;
   if (how === 'replace') { P.queue = items; P.idx = -1; renderQueue(); playIndex(0); return; }
   const start = P.queue.length;
-  if (how === 'next' && P.idx >= 0) { P.queue.splice(P.idx + 1, 0, ...items); renderQueue(); persistQueue(); toast(items.length === 1 ? 'Suena después de esta' : `${items.length} elementos sonarán después de esta`); return; }
+  if (how === 'next' && P.idx >= 0) { P.queue.splice(P.idx + 1, 0, ...items); renderQueue(); persistQueue(); toast(items.length === 1 ? 'Se reproduce a continuación' : `${items.length} elementos se reproducen a continuación`); return; }
   P.queue.push(...items);
   renderQueue(); persistQueue();
   if (how === 'play' || P.idx < 0 || (!P.playing && !P.item)) playIndex(start);
@@ -556,7 +564,7 @@ function showItem(it) {
   $('#fsTitle').textContent = it.title || stem(it.path);
   const sub = [];
   if (it.kind === 'video') {
-    if (it.series) sub.push(`${it.series} · T${it.season} E${it.episode}`);
+    if (it.series) sub.push(`${it.series} · ${epTag(it)}`);
     const i = P.info && P.info.path === it.path ? P.info : null;
     if (i && i.chapters.length) { const ch = curChapter(); if (ch) sub.push(ch); }
   } else { if (it.artist) sub.push(it.artist); if (it.album) sub.push(it.album); if (it.year) sub.push(it.year); }
@@ -642,7 +650,7 @@ async function loadLyrics(it, tok, force) {
   let net = null;
   if (S.online && (it.title || it.path)) {
     net = await sk.inv('net:lyrics', { title: it.title && it.title !== stem(it.path) ? it.title : '', artist: it.artist, album: it.album, duration: it.duration, path: it.path, force: !!force });
-    if (tok !== P.token) return;
+    if (P.item !== it) return; // cada canción con su letra (un salto en la barra ya no la descarta)
     if (net && net.error) net = null;
     if (net && net.offline) { P.lyrOffline = true; net = null; }
   }
@@ -650,7 +658,7 @@ async function loadLyrics(it, tok, force) {
   if (net && net.synced) { data = parseLrc(net.synced); src = net.source; }
   if (!data) {
     const raw = await sk.inv('meta:lrc', it.path);
-    if (tok !== P.token) return;
+    if (P.item !== it) return; // cada canción con su letra (un salto en la barra ya no la descarta)
     if (raw && !raw.error) { const d = parseLrc(raw); if (d && (d.lines || !(net && net.plain))) { data = d; src = 'archivo .lrc'; } }
   }
   if (!data && net) {
@@ -658,6 +666,7 @@ async function loadLyrics(it, tok, force) {
     else if (net.plain) { data = { plain: net.plain.split(/\r?\n/) }; src = net.source; }
   }
   if (data && !data.instrumental && src !== 'archivo .lrc') { it.found = it.found ? it.found.replace(/ de internet$/, '') + ', letra de internet' : 'letra de internet'; chips(it); }
+  if (P.item !== it) return;
   P.lyr = data; P.lyrSrc = data ? src : '';
   renderLyrics();
 }
@@ -716,10 +725,11 @@ function syncLyrics(t) {
 async function loadSub(sub, tok) {
   P.cues = []; $('#subline').innerHTML = '';
   if (!sub || sub.burn) return;
-  let vtt;
+  // 1.7.4: cada video con sus subtítulos. Si mientras se leían se cambió de video, se descartan.
+  const item = P.item; let vtt;
   if (sub.file) vtt = await sk.inv('media:subFile', sub.file);
-  else vtt = await sk.inv('media:sub', P.item.path, sub.n);
-  if (tok !== P.token && tok != null) return;
+  else vtt = await sk.inv('media:sub', item.path, sub.n);
+  if ((tok !== P.token && tok != null) || P.item !== item || P.sub !== sub) return;
   if (!vtt || vtt.error) { toast('No pude leer esos subtítulos'); return; }
   P.cues = parseVtt(vtt);
   P.cueI = 0;
@@ -744,7 +754,7 @@ function syncSubs(t) {
 async function useExternalSub(file) {
   P.burn = null; P.sub = { file }; P.sidecar = P.sidecar || [];
   if (!P.sidecar.some(s => s.path === file)) P.sidecar.push({ path: file, label: base(file), ext: extOf(file) });
-  await loadSub(P.sub); renderTracks(); toast('Subtítulos cargados');
+  const it0 = P.item; await loadSub(P.sub); if (P.item !== it0) return; renderTracks(); toast(P.cues.length ? 'Subtítulos cargados' : 'Esos subtítulos no tienen texto');
 }
 async function chooseSub(s) {
   const wasBurn = P.burn != null;
@@ -817,8 +827,11 @@ function trackMenu(anchor) {
 /* ---------------- vista Lista ---------------- */
 function qRow(it, i) {
   const th = it.cover ? `<img src="${esc(it.cover)}" alt="" loading="lazy">` : it.kind === 'video' ? '<svg viewBox="0 0 24 24" class="fill"><path d="M8 5v14l11-7z"/></svg>' : '<svg viewBox="0 0 24 24"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg>';
-  const sub = it.kind === 'video' ? (it.series ? `${it.series} · T${it.season} E${it.episode}` : 'Video · ' + extOf(it.path).toUpperCase()) : [it.artist, it.album].filter(Boolean).join(' · ') || base(dirOf(it.path));
-  return `<div class="qi ${i === P.idx ? 'on' : ''}" data-i="${i}" draggable="true"><div class="th">${th}</div><div class="tx"><div class="t">${esc(it.title || stem(it.path))}</div><div class="s">${esc(sub)}</div></div><span class="d">${it.duration ? fmt(it.duration) : ''}</span><button class="ic x" title="Quitar de la lista" aria-label="Quitar"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>`;
+  const sub = it.kind === 'video' ? (it.series ? `${it.series} · ${epTag(it)}` : 'Video · ' + extOf(it.path).toUpperCase()) : [it.artist, it.album].filter(Boolean).join(' · ') || base(dirOf(it.path));
+  // 1.7.5: se distingue lo que está en tu disco de lo que llega por internet
+  const online = /^https?:\/\//i.test(it.path || '') || it.vod;
+  const origin = online ? '<i class="qorig net" title="En línea">🌐</i>' : '';
+  return `<div class="qi ${i === P.idx ? 'on' : ''} ${online ? 'online' : ''}" data-i="${i}" draggable="true"><div class="th">${th}</div><div class="tx"><div class="t">${origin}${esc(it.title || stem(it.path))}</div><div class="s">${esc(online ? (it.vod ? 'Internet Archive · ' : 'En línea · ') + (it.series || it.artist || '') : sub)}</div></div><span class="d">${it.duration ? fmt(it.duration) : ''}</span><button class="ic x" title="Quitar de la lista" aria-label="Quitar"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>`;
 }
 function renderQueue() {
   const q = $('#queue');
@@ -839,7 +852,7 @@ $('#queue').addEventListener('click', e => {
 $('#queue').addEventListener('contextmenu', e => {
   const r = e.target.closest('.qi'); if (!r) return; e.preventDefault(); const i = +r.dataset.i;
   if (window.queueMenuExtra && queueMenuExtra(e, i)) return;
-  menu({ x: e.clientX, y: e.clientY }, [{ t: 'Reproducir', f: () => playIndex(i, null) }, { t: 'Sonar después de esta', f: () => { const [x] = P.queue.splice(i, 1); const at = i < P.idx ? P.idx : P.idx + 1; P.queue.splice(at, 0, x); if (i < P.idx) P.idx--; renderQueue(); persistQueue(); } }, { t: 'Quitar de la lista', f: () => removeAt(i) }]);
+  menu({ x: e.clientX, y: e.clientY }, [{ t: 'Reproducir', f: () => playIndex(i, null) }, { t: 'Reproducir a continuación', f: () => { const [x] = P.queue.splice(i, 1); const at = i < P.idx ? P.idx : P.idx + 1; P.queue.splice(at, 0, x); if (i < P.idx) P.idx--; renderQueue(); persistQueue(); } }, { t: 'Quitar de la lista', f: () => removeAt(i) }]);
 });
 function removeAt(i) { P.queue.splice(i, 1); if (i < P.idx) P.idx--; else if (i === P.idx) { if (P.queue.length) { P.idx = Math.min(i, P.queue.length - 1); playIndex(P.idx, 0); } else { stop(); P.idx = -1; showItem(null); } } renderQueue(); persistQueue(); }
 let dragI = null;
@@ -875,7 +888,14 @@ $$('#tabs button[data-v]').forEach(b => b.onclick = () => setView(b.dataset.v));
 
 /* ---------------- vista Álbumes ---------------- */
 let libCache = null;
-async function libItems(kind, fresh) { if (!libCache || fresh) libCache = await sk.inv('lib:items'); return kind ? libCache.filter(x => x.kind === kind) : libCache; }
+async function libItems(kind, fresh) {
+  if (!libCache || fresh) {
+    const [all, sum] = await Promise.all([sk.inv('lib:items'), sk.inv('lib:summary')]);
+    libCache = bySeriesFolder(all, (sum.folders || []).filter(f => f.kind === 'video').map(f => f.path));
+    const extra = folderSeries(libCache); if (extra.size) libCache = libCache.map(x => extra.has(x.path) ? { ...x, ...extra.get(x.path), byFolder: true } : x);
+  }
+  return kind ? libCache.filter(x => x.kind === kind) : libCache;
+}
 function albumsFrom(items) {
   const m = new Map();
   for (const x of items) {
@@ -952,7 +972,7 @@ function albumDetail(a) {
   const dur = a.tracks.reduce((s, x) => s + (x.duration || 0), 0);
   d.innerHTML = `<div class="row-btns"><button class="link" data-x="back">← Álbumes</button></div>
     <div class="hd"><div class="cv">${albumCovers.get(a.key) ? `<img src="${esc(albumCovers.get(a.key))}" alt="">` : sleeve(a)}</div><div><h3>${esc(a.album)}</h3><div class="muted">${esc(a.artist || 'Desconocido')}${a.year ? ' · ' + a.year : ''} · ${a.tracks.length} ${a.tracks.length === 1 ? 'canción' : 'canciones'}${dur ? ' · ' + fmt(dur) : ''}</div>
-    <div class="row-btns" style="margin-top:8px"><button class="pill acc" data-x="play">Reproducir</button><button class="pill" data-x="shuf">Aleatorio</button><button class="pill" data-x="add">A la lista</button><button class="pill" data-x="next">Después de esta</button><button class="pill" data-x="tags">Editar etiquetas</button></div></div></div>
+    <div class="row-btns" style="margin-top:8px"><button class="pill acc" data-x="play">Reproducir</button><button class="pill" data-x="shuf">Aleatorio</button><button class="pill" data-x="add">A la lista</button><button class="pill" data-x="next">A continuación</button><button class="pill" data-x="tags">Editar etiquetas</button></div></div></div>
     <div class="scroll" style="flex:1;min-height:0">${a.tracks.map((x, i) => `<div class="qi" data-t="${i}"><div class="th" style="width:26px;background:none;font-size:12px">${x.track || i + 1}</div><div class="tx"><div class="t">${esc(x.title || stem(x.path))}</div>${a.various ? `<div class="s">${esc(x.artist || '')}</div>` : ''}</div><span class="d">${x.duration ? fmt(x.duration) : ''}</span></div>`).join('')}</div>`;
   const toItems = l => l.map(x => ({ path: x.path, kind: 'audio', title: x.title || stem(x.path), artist: x.artist, album: x.album, year: x.year, duration: x.duration, track: x.track, tagged: true, cover: albumCovers.get(a.key) || undefined }));
   d.addEventListener('click', e => {
@@ -980,6 +1000,114 @@ async function addLibFolders() {
   if (!d.length) return;
   await sk.inv('lib:addFolders', d, k); libCache = null; setView('biblioteca'); toast(k === 'video' ? 'Escaneando tus videos… puedes seguir viendo' : 'Escaneando tu música… puedes seguir escuchando');
 }
+// 1.7.6: series por carpeta. Si una carpeta trae varios videos con el mismo nombre y un número que cambia
+// («Ashita no Joe 01», «Ashita no Joe 02»… o «01 - El comienzo», «02 - …»), es una serie aunque el nombre
+// no diga S01E01: la serie se llama como la carpeta (o la de arriba, si la carpeta es «Temporada 2»).
+const SEASON_RE = /^(?:temporada|season|saison|staffel|t|s)\s*(\d{1,2})$/i;
+// Todos los números de un nombre de archivo (sin años, resoluciones ni códecs), con el texto que va antes
+function epTokens(name) {
+  const n = name.replace(/\.[^.]+$/, '').replace(/[\[(][^\])]*[\])]/g, ' ').replace(/[._]+/g, ' ')
+    .replace(/\b(2160p|1080p|720p|480p|360p|x26[45]|h ?26[45]|hevc|10 ?bit|web-?dl|webrip|bluray|bdrip|dvdrip|hdtv|aac|ac3|flac|5 1|latino|castellano|dual|subs?|sub esp)\b/gi, ' ');
+  const out = [], re = /(^|[^\d])(\d{1,4})(?!\d)/g; let m;
+  while ((m = re.exec(n))) { const v = +m[2]; if (v >= 1900 && v <= 2099) continue; if (m[2].length === 4) continue; out.push({ num: v, raw: n.slice(0, m.index + m[1].length).replace(/[\s\-–:#]+$/, '').replace(/\s+/g, ' ').trim(), prefix: n.slice(0, m.index + m[1].length).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\b(cap(itulo)?|ep(isodio|isode)?|e)\b/g, '').replace(/[^a-z0-9]+/g, '') }); }
+  return out;
+}
+// En una carpeta, el número de capítulo es el que CAMBIA de un archivo a otro (en «Ashita no Joe 2 - 01» el 2
+// es parte del nombre y el 01 es el capítulo; en «Galaxy Express 999 - 05» el 999 también es nombre).
+function pickEpisodes(L) {
+  const toks = L.map(x => ({ x, t: epTokens(base(x.path)) })).filter(o => o.t.length);
+  if (toks.length < 2) return null;
+  const maxK = Math.max(...toks.map(o => o.t.length));
+  let best = null;
+  for (let k = 0; k < maxK; k++) {
+    const has = toks.filter(o => o.t[k]);
+    if (has.length < Math.max(2, Math.ceil(L.length * 0.6))) continue;
+    const cnt = {}; has.forEach(o => { cnt[o.t[k].prefix] = (cnt[o.t[k].prefix] || 0) + 1; });
+    const [pre, n] = Object.entries(cnt).sort((p1, p2) => p2[1] - p1[1])[0];
+    const same = has.filter(o => o.t[k].prefix === pre);
+    const distinct = new Set(same.map(o => o.t[k].num)).size;
+    if (n < Math.max(2, Math.ceil(L.length * 0.6)) || distinct < Math.max(2, same.length * 0.8)) continue;
+    if (!best || distinct > best.distinct) best = { k, distinct, same };
+  }
+  return best && best.same.map(o => ({ x: o.x, num: o.t[best.k].num }));
+}
+function folderSeries(items) {
+  const byDir = new Map();
+  for (const x of items) if (x.kind === 'video' && !x.series) { const d = dirOf(x.path); if (!byDir.has(d)) byDir.set(d, []); byDir.get(d).push(x); }
+  const out = new Map();
+  for (const [d, L] of byDir) {
+    if (L.length < 2) continue;
+    let folder = base(d), season = 1;
+    const sm = SEASON_RE.exec(folder.trim()); if (sm) { season = +sm[1]; folder = base(dirOf(d)); }
+    const fname = folder.replace(/[._]+/g, ' ').replace(/[\[(][^\])]*[\])]/g, ' ').replace(/\s+/g, ' ').trim() || folder;
+    // 1) por el último número del nombre: «Ashita no Joe - 05» y «Ashita no Joe 2 - 05» quedan como dos series
+    const groups = new Map();
+    for (const x of L) { const t = epTokens(base(x.path)); const last = t[t.length - 1]; if (!last) continue; if (!groups.has(last.prefix)) groups.set(last.prefix, []); groups.get(last.prefix).push({ x, num: last.num, raw: last.raw }); }
+    const good = [...groups.values()].filter(g => g.length >= 2 && new Set(g.map(o => o.num)).size >= g.length * 0.8);
+    const done = new Set();
+    if (good.length) {
+      const main = good.length === 1 && good[0].length >= L.length * 0.6;
+      for (const g of good) {
+        const name = main ? fname : (g[0].raw || fname);
+        for (const o of g) { out.set(o.x.path, { series: name, season, episode: o.num }); done.add(o.x.path); }
+      }
+    }
+    // 2) lo que quede: el número que cambia entre archivos
+    const rest = L.filter(x => !done.has(x.path));
+    if (rest.length >= 2) { const eps = pickEpisodes(rest); if (eps) for (const o of eps) out.set(o.x.path, { series: done.size ? fname + ' (otros)' : fname, season, episode: o.num }); }
+  }
+  return out;
+}
+// 1.7.8: la CARPETA manda. Cada carpeta que cuelga de una carpeta de la biblioteca es una sola serie (o
+// colección): «Ashita no Joe 2 (01-47)», «Galaxy Express 999 (01-113)», «COWBOY_BEBOP»… Sus subcarpetas son
+// temporadas («Temporada 01», «S02», «HIS T1», «Season 1») o apartados con su nombre («Extras», «Películas»,
+// «Especiales», «OVAs»…). Una carpeta con un solo video, o una carpeta de películas sueltas (cada una en su
+// subcarpeta), sigue siendo película.
+const SEASON_IN = /(?:^|[\s._-])(?:temporada|season|saison|staffel|t|s)\s*0*(\d{1,2})(?=$|[\s._)(\[-])/i;
+function cleanFolderName(n) {
+  let t = String(n).replace(/_/g, ' ').replace(/\[[^\]]*\]/g, ' ').replace(/\([^)]*\)/g, ' ').replace(/^\s*(?:\d{1,3}[a-z]?|[a-z])\s*[.)-]\s+/i, '');
+  const cut = t.search(/\s[-–]\s.*(\d{3,4}p|x26[45]|dual|complete|completa|pack|bluray|dvdrip)/i); if (cut > 0) t = t.slice(0, cut);
+  t = t.replace(/\b(\d{3,4}p|\d{3,4}x\d{3,4}|x26[45]|hevc|dual[- ]?audio|english|no-movies|bluray|dvdrip|web-?dl)\b/gi, ' ');
+  return t.replace(/\s+/g, ' ').replace(/[\s,.-]+$/, '').trim() || String(n);
+}
+function bySeriesFolder(all, roots) {
+  const norm = p => String(p).replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase();
+  const R = roots.map(r => ({ n: norm(r) })).sort((a, b) => b.n.length - a.n.length);
+  const groups = new Map();
+  for (const x of all) {
+    if (x.kind !== 'video') continue;
+    const p = String(x.path).replace(/\\/g, '/'), pn = p.toLowerCase();
+    const r = R.find(r => pn.startsWith(r.n + '/')); if (!r) continue;
+    const rel = p.slice(r.n.length + 1).split('/'); if (rel.length < 2) continue;
+    const key = r.n + '/' + rel[0].toLowerCase();
+    if (!groups.has(key)) groups.set(key, { top: rel[0], L: [] });
+    groups.get(key).L.push({ x, sub: rel.slice(1, -1).join('/') });
+  }
+  const out = new Map();
+  for (const { top, L } of groups.values()) {
+    if (L.length < 2 || /^(pel[ií]culas?|movies?|films?|cine|videos?|otros|varios|new folder|nueva carpeta)$/i.test(top.trim())) continue;
+    const secs = new Map(); for (const o of L) { if (!secs.has(o.sub)) secs.set(o.sub, []); secs.get(o.sub).push(o.x); }
+    // carpeta de películas: nada suelto arriba y una sola película por subcarpeta
+    if (!secs.has('') && [...secs.values()].every(v => v.length === 1)) continue;
+    const name = cleanFolderName(top);
+    const info = [...secs.keys()].map(sub => { const last = sub.split('/').pop(); const m = sub ? SEASON_IN.exec(last) : null; return { sub, num: m ? +m[1] : null, label: sub && !m ? cleanFolderName(last) : '' }; });
+    const numbered = info.filter(i => i.num != null);
+    let next = numbered.length ? Math.max(...numbered.map(i => i.num)) + 1 : 1;
+    const rest = info.filter(i => i.num == null).sort((a, b) => (a.sub === '' ? -1 : b.sub === '' ? 1 : natural(a.sub, b.sub)));
+    for (const i of rest) { i.num = next++; if (i.sub === '' && info.length > 1) i.label = numbered.length ? 'Sueltos' : secs.get('').length === 1 ? 'Película' : 'Capítulos'; }
+    for (const i of info) {
+      const vids = secs.get(i.sub).slice().sort((a, b) => natural(base(a.path), base(b.path)));
+      let eps = vids.every(v => v.episode) ? vids.map(v => ({ x: v, num: v.episode })) : (pickEpisodes(vids) || []);
+      const got = new Set(eps.map(o => o.x.path)); let n = Math.max(0, ...eps.map(o => o.num));
+      if (eps.length < vids.length * 0.6) { eps = []; got.clear(); n = 0; }
+      for (const v of vids) if (!got.has(v.path)) eps.push({ x: v, num: ++n });
+      for (const o of eps) out.set(o.x.path, { series: name, season: i.num, episode: o.num, seasonLabel: i.label || undefined, byFolder: true });
+    }
+  }
+  return all.map(x => out.has(x.path) ? { ...x, ...out.get(x.path) } : x);
+}
+// «T2 E5», o el nombre del apartado («Extras · 3») cuando no es una temporada numerada
+const epTag = x => x.seasonLabel ? `${x.seasonLabel} · ${x.episode}` : `T${x.season} E${x.episode}`;
 function seriesOf(items) {
   const m = new Map();
   for (const x of items) { if (!x.series) continue; const k = x.series.toLowerCase(); if (!m.has(k)) m.set(k, { name: x.series, eps: [] }); m.get(k).eps.push(x); }
@@ -1031,7 +1159,7 @@ function libDefaultHtml(libKind, items) {
       <button class="mode ${(CH() && CH().mode === 'canal') ? 'hot' : ''}" data-m="canal"><b>${libKind === 'video' ? 'Canal de TV' : 'Radio sin fin'}</b><small>${libKind === 'video' ? 'sin fin, sin repetir' : 'toda tu música, sin parar'}</small></button></div>`;
     if ((CH() && CH().mode === 'canal')) {
       const up = P.queue.slice(P.idx, P.idx + 3);
-      h += `<div class="box2"><div class="head"><div class="section">AL AIRE</div><button class="link" data-x="offair">Apagar canal</button></div>${up.map((x, k) => `<div class="fold"><span><b style="color:${k ? 'var(--mut)' : 'var(--acc2)'};font-weight:600;margin-right:10px">${k ? 'luego' : 'ahora'}</b>${esc(x.series ? `${x.series} · T${x.season}E${x.episode}` : (x.title || stem(x.path)))}</span></div>`).join('')}</div>`;
+      h += `<div class="box2"><div class="head"><div class="section">AL AIRE</div><button class="link" data-x="offair">Apagar canal</button></div>${up.map((x, k) => `<div class="fold"><span><b style="color:${k ? 'var(--mut)' : 'var(--acc2)'};font-weight:600;margin-right:10px">${k ? 'luego' : 'ahora'}</b>${esc(x.series ? `${x.series} · ${epTag(x)}` : (x.title || stem(x.path)))}</span></div>`).join('')}</div>`;
     }
     if (libKind === 'video') {
       const ser = seriesOf(items);
@@ -1055,7 +1183,7 @@ $('#view-biblioteca').addEventListener('click', async e => {
   if (t.dataset.x === 'offair') { setCH(null); persistQueue(); labelNow(); renderLibrary(); toast('Canal apagado'); return; }
   if (t.dataset.rm != null) { const f = t.dataset.rm; confirmDlg('¿Quitar esta carpeta?', `Deja de estar en la ${libKind === 'video' ? 'videoteca' : 'biblioteca de música'}: ${esc(f)}. Tus archivos no se tocan.`, 'Quitar', async () => { await sk.inv('lib:removeFolder', f, libKind); libCache = null; renderLibrary(); }); return; }
   const items = await libItems(libKind);
-  const asItem = x => ({ path: x.path, kind: x.kind, title: x.title || stem(x.path), artist: x.artist, album: x.album, year: x.year, duration: x.duration, series: x.series, season: x.season, episode: x.episode, tagged: x.kind === 'audio' });
+  const asItem = x => ({ path: x.path, kind: x.kind, title: x.title || stem(x.path), artist: x.artist, album: x.album, year: x.year, duration: x.duration, series: x.series, season: x.season, episode: x.episode, seasonLabel: x.seasonLabel, tagged: x.kind === 'audio' });
   if (t.dataset.m === 'aleatorio') { setCH({ mode: 'aleatorio' }); S.shuffle = false; $('#bShuffle').classList.remove('on'); addToQueue(shuffleArr(items.map(asItem)).slice(0, 2000), 'replace'); toast('Aleatorio de toda tu ' + (libKind === 'video' ? 'videoteca' : 'música')); }
   if (t.dataset.m === 'todo') { setCH({ mode: 'todo' }); const al = albumsFrom(items).sort((a, b) => natural(a.artist, b.artist) || natural(a.album, b.album)); addToQueue(al.flatMap(a => a.tracks).map(asItem), 'replace'); }
   if (t.dataset.m === 'serie') { const ser = seriesOf(items); if (!ser.length) return toast('No encontré series (capítulos con nombres tipo S01E02 o 1x02)'); menu(t, ser.map(s => ({ t: s.name, k: `${s.eps.length} capítulos`, f: () => playSeries(s, asItem) }))); return; }
@@ -1071,7 +1199,7 @@ function playSeries(s, asItem) {
   setCH({ mode: 'serie', serie: s.name });
   S.shuffle = false; $('#bShuffle').classList.remove('on'); save({ shuffle: false });
   P.queue = s.eps.map(asItem); P.idx = -1; renderQueue(); playIndex(start);
-  toast(`${s.name}: ${start ? 'sigues en T' + s.eps[start].season + 'E' + s.eps[start].episode : 'desde el primer capítulo'}`);
+  toast(`${s.name}: ${start ? 'sigues en ' + epTag(s.eps[start]) : 'desde el primer capítulo'}`);
 }
 // Canal de TV: sin fin, mezcla aleatoria; las series avanzan en orden dentro del canal
 function startChannel(kind, pool) {
@@ -1083,7 +1211,7 @@ function startChannel(kind, pool) {
 }
 async function channelFill(n) {
   const ch = CH(); if (!ch || ch.mode !== 'canal') return;
-  if (!P.chPool) { P.chPool = (await libItems(S.lane)).map(x => ({ path: x.path, kind: x.kind, title: x.title || stem(x.path), artist: x.artist, album: x.album, duration: x.duration, series: x.series, season: x.season, episode: x.episode })); }
+  if (!P.chPool) { P.chPool = (await libItems(S.lane)).map(x => ({ path: x.path, kind: x.kind, title: x.title || stem(x.path), artist: x.artist, album: x.album, duration: x.duration, series: x.series, season: x.season, episode: x.episode, seasonLabel: x.seasonLabel })); }
   const pool = P.chPool; if (!pool.length) return;
   const want = n || Math.max(0, P.idx + 4 - P.queue.length);
   const H = S.history || {}, week = Date.now() - 7 * 864e5;
@@ -1248,11 +1376,14 @@ function menu(anchor, items, up) {
 }
 function outside(e) { if (!e.target.closest('#pop')) closeMenu(); }
 function closeMenu() { $('#pop').hidden = true; document.removeEventListener('mousedown', outside); }
+let dlgGen = 0;
 function dialog(title, html, btns) {
+  const gen = ++dlgGen;
+  const bx = document.querySelector('#dlg .box'); if (bx) bx.classList.remove('wide');
   $('#dlgT').textContent = title; $('#dlgB').innerHTML = html;
   $('#dlgBtns').innerHTML = btns.map((b, i) => `<button data-i="${i}" class="${b.pri ? 'pri' : ''}">${esc(b.t)}</button>`).join('');
   $('#dlg').hidden = false;
-  $('#dlgBtns').onclick = e => { const b = e.target.closest('button'); if (!b) return; const x = btns[+b.dataset.i]; if (x.f) x.f(); $('#dlg').hidden = true; };
+  $('#dlgBtns').onclick = e => { const b = e.target.closest('button'); if (!b) return; const x = btns[+b.dataset.i]; if (x.f && x.f() === false) return; if (dlgGen !== gen) return; /* el botón abrió otro diálogo (p. ej. una confirmación): ese se queda */ $('#dlg').hidden = true; };
   const pri = $('#dlgBtns .pri'); if (pri) pri.focus();
 }
 function confirmDlg(title, text, ok, f) { dialog(title, `<p>${text}</p>`, [{ t: 'Cancelar' }, { t: ok, pri: 1, f }]); }

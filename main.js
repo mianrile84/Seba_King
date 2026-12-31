@@ -2,7 +2,7 @@
 'use strict';
 // Seba & King — reproductor de música y video. Un complemento de Corto Suite.
 // Un producto de the empire · concepto: Miguel Rincón · desarrollo: the empire Labs.
-const { app, BrowserWindow, ipcMain, dialog, screen, shell, net, nativeImage, Menu } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, screen, shell, net, nativeImage, Menu, session } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');
@@ -12,6 +12,8 @@ const library = require('./lib/library');
 const tags = require('./lib/tags');
 const radio = require('./lib/radio');
 const tvLib = require('./lib/tv');
+const vodLib = require('./lib/vod');
+const art = require('./lib/art');
 const cast = require('./lib/cast');
 
 app.setAppUserModelId('theempire.SebaYKing');
@@ -88,14 +90,15 @@ function boundsFor(m) {
     const W = 560 + OVF, H = Math.min(820, w.height - 80);
     return { x: Math.round(w.x + w.width - W - 60), y: Math.round(w.y + (w.height - H) / 2), width: W, height: H };
   }
-  const frac = m === 'mitad' ? 1 / 2 : 1 / 3;
+  if (m === 'max') return { x: w.x, y: w.y, width: w.width, height: w.height }; // 1.7.2: el programa ocupa toda la pantalla
+  const frac = m === 'mitad' ? 1 / 2 : m === 'ancha' ? 2 / 3 : 1 / 3;
   const pw = Math.max(400, Math.round(w.width * frac));
   return { x: w.x + w.width - pw - OVF, y: w.y, width: pw + OVF, height: w.height };
 }
 // «Siempre encima» de verdad en Windows: además de Electron, se le pide directo a Windows
 // (en ventanas transparentes sin marco, quitar el «encima» a veces no llega).
-let setWindowPos = null;
-if (isWin) { try { const koffi = require('koffi'); setWindowPos = koffi.load('user32.dll').func('__stdcall', 'SetWindowPos', 'bool', ['intptr', 'intptr', 'int', 'int', 'int', 'int', 'uint']); } catch (e) { setWindowPos = null; } }
+let setWindowPos = null, keyState = null;
+if (isWin) { try { const koffi = require('koffi'); const u32 = koffi.load('user32.dll'); setWindowPos = u32.func('__stdcall', 'SetWindowPos', 'bool', ['intptr', 'intptr', 'int', 'int', 'int', 'int', 'uint']); keyState = u32.func('__stdcall', 'GetAsyncKeyState', 'short', ['int']); } catch (e) { setWindowPos = null; } }
 function setTop(flag, level) {
   if (!win) return;
   win.setAlwaysOnTop(!!flag, level || 'floating');
@@ -109,13 +112,17 @@ function setTop(flag, level) {
     } catch (e) {}
   }
 }
+const ANCLADOS = ['tercio', 'mitad', 'ancha', 'max'];
 function applyMode(m) {
   if (!win) return;
   if ((m === 'completa' || m === 'mini') && mode !== 'completa' && mode !== 'mini') prevMode = mode;
   if (mode === 'flotante' && m !== 'flotante') floatBounds = win.getBounds();
+  // 1.7.1: al pasar a flotante desde tercio / media / dos tercios, conserva el tamaño (y la vista de dos bloques)
+  let nb = null;
+  if (m === 'flotante' && ANCLADOS.includes(mode)) { const b = win.getBounds(); nb = { x: b.x + 24, y: b.y + 24, width: Math.max(360, b.width - 48), height: Math.max(260, b.height - 48) }; floatBounds = nb; settings.floatBounds = nb; }
   mode = m;
   if (m !== 'completa' && m !== 'mini') { settings.mode = m; saveSettings(); }
-  win.setBounds(boundsFor(m), false);
+  win.setBounds(nb || boundsFor(m), false);
   if (m === 'completa') setTop(true, 'screen-saver');
   else if (m === 'mini') setTop(settings.miniOnTop !== false);
   else setTop(!!settings.onTop);
@@ -131,7 +138,7 @@ function createWindow() {
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: false, backgroundThrottling: false, spellcheck: false },
   });
   setTop(!!settings.onTop);
-  win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
+  win.loadFile(path.join(__dirname, 'renderer', 'index.html'), { query: { t: settings.theme === 'washi' ? 'washi' : 'sumi' } });
   win.once('ready-to-show', () => { win.show(); });
   win.webContents.on('did-finish-load', () => { win.webContents.send('mode', { mode, ovf: OVF }); });
   win.webContents.setWindowOpenHandler(({ url }) => { if (/^https?:/.test(url)) shell.openExternal(url); return { action: 'deny' }; });
@@ -182,6 +189,7 @@ function readPlaylist(f) {
   return items.map(x => x.replace(/^file:\/\/\/?/, '')).map(x => path.isAbsolute(x) ? x : path.join(dir, x)).filter(x => { try { return fs.statSync(x).isFile(); } catch (e) { return false; } });
 }
 function sidecarSubs(file) {
+  if (/^https?:\/\//i.test(String(file))) return [];
   const dir = path.dirname(file), b = path.basename(file, path.extname(file)).toLowerCase();
   let ents = []; try { ents = fs.readdirSync(dir); } catch (e) {}
   const out = [];
@@ -232,6 +240,15 @@ function handlers() {
 
   h('win:mode', m => { applyMode(m); return m; });
   h('win:get', () => ({ mode, prevMode }));
+  // 1.7.2: «Pantalla entera»: el programa toma toda la pantalla (la F sigue siendo solo para el video)
+  h('win:toggleMax', () => { if (mode === 'max') applyMode(settings.preMax && settings.preMax !== 'max' ? settings.preMax : 'tercio'); else if (mode !== 'completa' && mode !== 'mini') { settings.preMax = mode; applyMode('max'); } return mode; });
+  // 1.7.2: arte de una carpeta de la videoteca (poster.jpg, folder.jpg, cover.jpg…)
+  h('lib:folderArt', dirs => {
+    for (const d of [].concat(dirs || [])) {
+      for (const n of ['poster', 'folder', 'cover', 'fanart', 'show', 'banner', 'Poster', 'Folder', 'Cover']) for (const e of ['.jpg', '.jpeg', '.png', '.webp']) { const f = path.join(d, n + e); try { if (fs.statSync(f).isFile()) return imgUrl(f); } catch (er) {} }
+    }
+    return null;
+  });
   h('win:exitFull', () => { applyMode(prevMode || 'tercio'); return prevMode; });
   h('win:compact', sz => {
     // Modo compacto: ventana flotante pequeña con solo el reproductor
@@ -258,6 +275,48 @@ function handlers() {
   });
   ipcMain.on('win:ignore', (e, v) => { if (win) win.setIgnoreMouseEvents(!!v, { forward: true }); });
   ipcMain.on('win:moveBy', (e, dx, dy) => { if (!win || (mode !== 'flotante' && mode !== 'mini')) return; const b = win.getBounds(); win.setBounds({ ...b, x: b.x + dx, y: b.y + dy }); if (mode === 'mini') settings.miniPos = { x: b.x + dx, y: b.y + dy, w: b.width, h: b.height }; else { floatBounds = win.getBounds(); settings.floatBounds = floatBounds; } saveSettings(); });
+  // 1.7.1: mover y cambiar el tamaño de verdad. El programa sigue al puntero (no depende de que lleguen
+  // los movimientos del mouse a la ventana) hasta que se suelta el botón. Agarrar la ventana anclada la suelta.
+  let grab = null;
+  const endGrab = () => { if (!grab) return; clearInterval(grab.iv); grab = null; if (win && mode === 'flotante') { floatBounds = win.getBounds(); settings.floatBounds = floatBounds; saveSettings(); } };
+  ipcMain.on('win:grab', (e, kind) => {
+    if (!win || mode === 'mini' || mode === 'completa') return;
+    endGrab();
+    const c0 = screen.getCursorScreenPoint(), b0 = win.getBounds(), MINW = 360 + OVF, MINH = 260;
+    let moved = false;
+    const tick = () => {
+      if (!win) return endGrab();
+      if (keyState && !(keyState(0x01) & 0x8000)) return endGrab(); // botón izquierdo suelto (Windows)
+      const c = screen.getCursorScreenPoint(), dx = c.x - c0.x, dy = c.y - c0.y;
+      if (!moved) {
+        if (Math.abs(dx) + Math.abs(dy) < 4) return; // un clic sin arrastrar no mueve ni suelta la ventana
+        moved = true;
+        if (ANCLADOS.includes(mode)) { mode = 'flotante'; settings.mode = 'flotante'; floatBounds = win.getBounds(); win.webContents.send('mode', { mode, ovf: OVF }); }
+      }
+      let { x, y, width, height } = b0;
+      if (kind === 'move') { x += dx; y += dy; }
+      else {
+        if (kind.includes('e')) width = Math.max(MINW, b0.width + dx);
+        if (kind.includes('s')) height = Math.max(MINH, b0.height + dy);
+        if (kind.includes('w')) { width = Math.max(MINW, b0.width - dx); x = b0.x + b0.width - width; }
+        if (kind.includes('n')) { height = Math.max(MINH, b0.height - dy); y = b0.y + b0.height - height; }
+      }
+      const cb = win.getBounds();
+      if (cb.x !== x || cb.y !== y || cb.width !== width || cb.height !== height) win.setBounds({ x: Math.round(x), y: Math.round(y), width: Math.round(width), height: Math.round(height) });
+    };
+    grab = { iv: setInterval(tick, 8) };
+  });
+  ipcMain.on('win:release', () => endGrab());
+  // Ensancha la ventana flotante para que quepan los dos bloques (sin salirse de la pantalla)
+  h('win:ensureWidth', w => {
+    if (!win || mode !== 'flotante') return false;
+    const b = win.getBounds(), wa = screen.getDisplayMatching(b).workArea;
+    if (b.width >= w) return true;
+    const width = Math.min(w, wa.width), x = Math.max(wa.x, Math.min(b.x + b.width - width, wa.x + wa.width - width));
+    const height = Math.max(b.height, Math.min(760, wa.height));
+    win.setBounds({ x, y: Math.max(wa.y, Math.min(b.y, wa.y + wa.height - height)), width, height });
+    floatBounds = win.getBounds(); settings.floatBounds = floatBounds; saveSettings(); return true;
+  });
   ipcMain.on('win:resizeBy', (e, dx, dy) => { if (!win || mode !== 'flotante') return; const b = win.getBounds(); win.setBounds({ ...b, width: Math.max(300 + OVF, b.width + dx), height: Math.max(170, b.height + dy) }); floatBounds = win.getBounds(); settings.floatBounds = floatBounds; saveSettings(); });
 
   h('media:probe', p => media.probe(p));
@@ -335,10 +394,49 @@ function handlers() {
   h('tv:addSource', async o => {
     const url = String((o && o.url) || '').trim(); if (!/^https?:\/\//i.test(url)) return { error: 'La dirección debe empezar por http:// o https://' };
     const r = await tvLib.probeSource(url); if (r.error) return r;
-    settings.tvSources = (settings.tvSources || []).filter(x => x.url !== url); settings.tvSources.push({ id: r.id, name: (o.name || '').trim() || url.replace(/^https?:\/\//, '').split('/')[0], url });
+    settings.tvSources = (settings.tvSources || []).filter(x => x.url !== url); settings.tvSources.push({ id: r.id, name: (o.name || '').trim() || url.replace(/^https?:\/\//, '').split('/')[0], url, tipo: String(o.tipo || '') });
     tvLib.setCustom(settings.tvSources); saveSettings(); return { ok: true, id: r.id, count: r.count };
   });
+  // 1.7.2: editar una fuente propia (nombre y dirección), sin perder su lugar
+  h('tv:editSource', async o => {
+    const L = settings.tvSources || [], i = L.findIndex(x => x.id === (o && o.id)); if (i < 0) return { error: 'No encuentro esa fuente' };
+    const url = String(o.url || '').trim(), name = String(o.name || '').trim();
+    if (!/^https?:\/\//i.test(url)) return { error: 'La dirección debe empezar por http:// o https://' };
+    let count = null, id = L[i].id;
+    if (url !== L[i].url) { const r = await tvLib.probeSource(url); if (r.error) return r; count = r.count; id = r.id; }
+    L[i] = { id, name: name || L[i].name, url, tipo: o.tipo != null ? String(o.tipo) : (L[i].tipo || '') }; settings.tvSources = L.filter((x, k) => k === i || x.url !== url);
+    tvLib.setCustom(settings.tvSources); saveSettings(); return { ok: true, id, count };
+  });
+  // direcciones de los canales de una fuente (para limpiarlos del historial al quitarla)
+  h('tv:sourceUrls', id => { try { const f = path.join(dataDir(), 'tv', id + '.m3u'); return tvLib.parseM3U(fs.readFileSync(f, 'utf8')).map(c => c.url); } catch (e) { return []; } });
   h('tv:removeSource', id => { settings.tvSources = (settings.tvSources || []).filter(x => x.id !== id); tvLib.setCustom(settings.tvSources); saveSettings(); return true; });
+  // 1.7: catálogo con filtros, calidad y películas/series a la carta
+  h('tv:query', f => settings.tv === false ? { error: 'La TV en vivo está apagada en Ajustes' } : tvLib.query(f || {}, { extra: settings.tvExtra !== false }));
+  // 1.7.2: traer una lista M3U por su dirección para elegir qué canales guardar
+  h('tv:fetchList', async url => {
+    url = String(url || '').trim(); if (!/^https?:\/\//i.test(url)) return { error: 'La dirección debe empezar por http:// o https://' };
+    try { const res = await require('./lib/radio').request(url, {}); const t = await require('./lib/radio').readText(res, 16 * 1024 * 1024); if (!/#EXT(M3U|INF)/i.test(t)) return { error: 'Esa dirección no tiene una lista de canales (M3U)' }; return tvLib.parseM3U(t, res.finalUrl || url); }
+    catch (e) { return { error: 'No pude leer esa lista: ' + (e.message || 'sin conexión') }; }
+  });
+  h('tv:classify', async l => { const r = await tvLib.classifyList(l || []); return r.map(x => ({ ...x, countryNames: x.countries.map(tvLib.countryName), langNames: x.langs.map(tvLib.langName) })); });
+  h('tv:cats', l => { settings.tvCats = (l || []).filter(x => x && x.id && x.name); tvLib.setCats(settings.tvCats); saveSettings(); return settings.tvCats; });
+  // 1.7.3: carátulas de internet para la videoteca (series: TVmaze; películas: iTunes), elegibles a mano
+  const artOut = r => r ? ({ key: r.key, url: r.file ? imgUrl(r.file) : null, rating: r.rating || null, title: r.title || '', year: r.year || '', src: r.src || '', manual: !!r.manual, genres: r.genres || [], none: !!r.none, error: r.error }) : null;
+  h('art:get', async (kind, name, year, net) => artOut(await art.get(kind, name, year, net !== false && settings.online !== false)));
+  h('art:candidates', (kind, name, year) => art.candidates(kind, name, year));
+  h('art:set', async (key, o) => {
+    if (o && o.frame) { const f = await localCover(o.frame, 'video'); if (!f) return { error: 'No pude tomar un cuadro de ese video' }; o = { file: f, src: 'cuadro del video' }; }
+    return artOut(await art.set(key, o || {}));
+  });
+  h('art:clear', key => art.clear(key));
+  h('art:pickFile', async () => { const r = await dialog.showOpenDialog(win, { title: 'Elegir una imagen para la carátula', filters: [{ name: 'Imágenes', extensions: ['jpg', 'jpeg', 'png', 'webp', 'bmp'] }], properties: ['openFile'] }); return r.canceled ? null : r.filePaths[0]; });
+  // 1.7.5: «Ir a la ubicación»: en el disco abre la carpeta con el archivo marcado; en línea, la página de origen
+  h('sys:where', o => { try { if (o && o.path && !/^https?:/i.test(o.path)) { if (fs.existsSync(o.path)) { shell.showItemInFolder(o.path); return true; } return { error: 'Ya no encuentro ese archivo en el disco' }; } if (o && o.url && /^https?:\/\//i.test(o.url)) { shell.openExternal(o.url); return true; } } catch (e) { return { error: e.message }; } return { error: 'Sin ubicación' }; });
+  h('tv:health', k => media.health(k));
+  h('tv:adult', v => { settings.tvAdult = !!v; tvLib.setAdult(!!v); saveSettings(); return settings.tvAdult; });
+  h('vod:search', f => settings.vod === false ? { error: 'Películas y series a la carta están apagadas en Ajustes' } : vodLib.search({ ...(f || {}), adult: !!settings.tvAdult }));
+  h('vod:files', id => vodLib.files(id));
+  h('vod:channel', o => vodLib.channelPool(o || {}));
   h('tv:searchAll', q => settings.tv === false ? { error: 'La TV en vivo está apagada en Ajustes' } : tvLib.searchAll(q, settings.tvExtra !== false));
   h('tv:list', (id, o) => settings.tv === false ? { error: 'La TV en vivo está apagada en Ajustes' } : tvLib.list(id, o || {}));
   h('tv:url', (u, o) => settings.tv === false ? { error: 'La TV en vivo está apagada en Ajustes' } : media.liveUrl(u, o || {}));
@@ -395,12 +493,18 @@ async function startRg(all) {
 app.whenReady().then(async () => {
   if (!gotLock) return;
   loadSettings();
+  // 1.7.1: el reproductor oficial de YouTube exige saber desde qué página se inserta (cabecera Referer);
+  // una app de escritorio no la manda sola, así que se la ponemos solo a esas direcciones.
+  session.defaultSession.webRequest.onBeforeSendHeaders({ urls: ['https://www.youtube-nocookie.com/*', 'https://www.youtube.com/embed/*'] }, (d, cb) => {
+    const h = d.requestHeaders; if (!h.Referer && !h.referer) h.Referer = 'https://theempire.tech/'; cb({ requestHeaders: h });
+  });
   const eng = app.isPackaged ? path.join(process.resourcesPath, 'engines') : path.join(__dirname, '..', 'engines');
   media.setEngines(eng);
+  art.init(dataDir(), media.engines.ffmpeg);
   const port = await media.start(cacheDir());
   mediaBaseStr = media.fileUrl('').replace(/\/f\?p=$/, '');
   online.init(cacheDir(), (u, o) => net.fetch(u, o));
-  library.init(dataDir()); tvLib.init(dataDir()); tvLib.setCustom(settings.tvSources);
+  library.init(dataDir()); tvLib.init(dataDir()); tvLib.setCustom(settings.tvSources); tvLib.setAdult(!!settings.tvAdult); tvLib.setCats(settings.tvCats);
   handlers();
   const a = parseArgs(process.argv.slice(1));
   if (a.files.length) pending.push(a);
